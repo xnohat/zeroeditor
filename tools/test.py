@@ -319,6 +319,22 @@ def browser_open():
 
 
 @test
+def browser_start_dir():
+    mk("home/inhome.txt", "x\n")
+    for cwd in ("/usr/share/APPLaunch", "/"):
+        t = z.ZE([], env=ENV, cwd=cwd)
+        check("no args from %s opens ~" % cwd, "inhome.txt" in t.text() and t.lines()[0].startswith("~/"), t.text())
+        t.send(z.ESC); t.send(ctrl('q'), 0.2)
+        t.close()
+    t = z.ZE([], env=ENV, cwd=D + "/proj")
+    check("no args from a folder opens that folder", t.lines()[0].startswith(D + "/proj/") or "proj/" in t.lines()[0], t.lines()[0])
+    t.send(z.ESC); t.send(ctrl('o'))
+    check("Ctrl+O on untitled starts in cwd", "main.py" in t.text(), t.text())
+    t.send(z.ESC); t.send(ctrl('q'), 0.2)
+    t.close()
+
+
+@test
 def save_as_untitled():
     t = z.ZE([D + "/proj"], env=ENV, cwd=D)
     t.send(z.ESC)

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=ZeroEditor
 Comment=Text editor (runs in ZeroTerm)
-Exec=/usr/share/APPLaunch/bin/zeroterm -e /usr/bin/zeroeditor
+Exec=/usr/share/APPLaunch/bin/zeroterm -e /usr/bin/zedit
 Icon=share/images/zeroeditor.png
 Terminal=false
 Type=Application

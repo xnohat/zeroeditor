@@ -18,7 +18,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.1.0_arm64.deb
+sudo apt install ./zeroeditor_0.1.1_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -27,19 +27,21 @@ Or from source (needs only `gcc` and `make`):
 make && sudo make install
 ```
 
-This installs `/usr/bin/zeroeditor` (with the short alias `ze`) and a **ZeroEditor** launcher icon. The icon runs `zeroterm -e zeroeditor`. The launcher reads its app list only at startup, so run `systemctl --user restart APPLaunch` (or reboot) to see the icon.
+This installs the command **`zedit`** (`/usr/bin/zedit`) and a **ZeroEditor** launcher icon. The icon runs `zeroterm -e zedit`. The launcher reads its app list only at startup, so run `systemctl --user restart APPLaunch` (or reboot) to see the icon.
 
 ## Usage
 
 ```bash
-zeroeditor                  # file browser in the current folder
-zeroeditor notes.md app.py  # open several files (Alt+, / Alt+. to switch)
-zeroeditor main.c:120       # open at line 120 (also file:line:col and +LINE file)
-zeroeditor ~/project        # browse a folder
-dmesg | zeroeditor -        # edit text from a pipe
+zedit                  # file browser in the current folder
+zedit notes.md app.py  # open several files (Alt+, / Alt+. to switch)
+zedit main.c:120       # open at line 120 (also file:line:col and +LINE file)
+zedit ~/project        # browse a folder
+dmesg | zedit -        # edit text from a pipe
 ```
 
-Set it as your editor: `export EDITOR=zeroeditor` (git, crontab -e, ...).
+With no file, the browser opens in the current folder. From the launcher icon (or when the current folder is `/` or can't be read) it opens in your home folder `~`.
+
+Set it as your editor: `export EDITOR=zedit` (git, crontab -e, ...).
 
 ## Keys
 
@@ -96,7 +98,7 @@ Indentation (tabs or spaces, and its width) is detected from each file. Cursor p
 ## Building and testing
 
 ```bash
-make              # ./zeroeditor
+make              # ./zedit
 make deb          # zeroeditor_<version>_arm64.deb
 python3 tools/test.py   # end-to-end tests in a pseudo-terminal (needs python3-pyte)
 ```
@@ -119,7 +121,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.1.0_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zeroeditor file.txt` hoặc `ze file.txt`.
+**Cài:** `sudo apt install ./zeroeditor_0.1.1_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 

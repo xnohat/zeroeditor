@@ -6,7 +6,7 @@
 import os, pty, select, struct, fcntl, termios, time, signal
 import pyte
 
-EXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zeroeditor")
+EXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zedit")
 UP, DOWN, RIGHT, LEFT = "\033[A", "\033[B", "\033[C", "\033[D"
 HOME, END, PGUP, PGDN, DEL = "\033[H", "\033[F", "\033[5~", "\033[6~", "\033[3~"
 S_RIGHT, S_LEFT, S_DOWN, S_UP = "\033[1;2C", "\033[1;2D", "\033[1;2B", "\033[1;2A"

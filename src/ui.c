@@ -309,6 +309,18 @@ static void path_join(char *o, int cap, const char *dir, const char *name)
     else snprintf(o, cap, "%s/%s", dir, name);
 }
 
+/* folder the browser starts in: the current one, or home when there is no
+ * useful current folder (started from the launcher, cwd deleted, "/") */
+const char *start_dir(void)
+{
+    static char cwd[PATH_MAX];
+    const char *home = getenv("HOME");
+    if (!home || !*home) home = "/";
+    if (!getcwd(cwd, sizeof cwd) || !strcmp(cwd, "/") || !strncmp(cwd, "/usr/share/APPLaunch", 20) || access(cwd, R_OK | X_OK))
+        return home;
+    return cwd;
+}
+
 char *browse(const char *start)
 {
     char dir[PATH_MAX], tmp[PATH_MAX * 2], filter[128] = "";

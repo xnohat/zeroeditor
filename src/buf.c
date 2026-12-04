@@ -8,7 +8,7 @@ static unsigned next_id = 1, next_group = 1;
 void *xrealloc(void *p, size_t n)
 {
     p = realloc(p, n ? n : 1);
-    if (!p) { term_restore(); fputs("zeroeditor: out of memory\n", stderr); exit(1); }
+    if (!p) { term_restore(); fputs("zedit: out of memory\n", stderr); exit(1); }
     return p;
 }
 

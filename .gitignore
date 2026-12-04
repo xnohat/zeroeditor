@@ -1,4 +1,4 @@
-zeroeditor
+zedit
 src/*.o
 build/
 *.deb

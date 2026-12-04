@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.1.0"
+#define ZE_VERSION "0.1.1"
 
 /* ---- keys ---- */
 enum {
@@ -151,6 +151,7 @@ int prompt(const char *label, char *out, int cap, int (*cb)(int key));
 int ask(const char *q, const char *choices);
 int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, const char *hints);
 char *browse(const char *dir);
+const char *start_dir(void);
 void set_msg(int err, const char *fmt, ...);
 
 /* main.c */

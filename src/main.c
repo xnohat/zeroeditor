@@ -606,7 +606,7 @@ static int sudo_save(Buf *b)
     shquote(&cmd, tmp);
     ab_str(&cmd, " > /dev/null");
     term_restore();
-    printf("\nzeroeditor: saving %s with sudo\n", b->path);
+    printf("\nzedit: saving %s with sudo\n", b->path);
     fflush(stdout);
     int st = system(cmd.s);
     unlink(tmp);
@@ -1600,7 +1600,8 @@ static void c_shell(Buf *b)
 
 static void c_open(void)
 {
-    char dir[PATH_MAX] = ".";
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s", start_dir());
     if (CB->path) {
         snprintf(dir, sizeof dir, "%s", CB->path);
         char *s = strrchr(dir, '/');
@@ -1667,7 +1668,7 @@ static void c_keyhelp(void)
     Item it[64];
     for (int i = 0; i < n; i++) it[i] = (Item){ (char *)keyhelp[i], NULL, 0 };
     char f[4] = "";
-    pick("zeroeditor " ZE_VERSION, it, n, 0, f, PK_VIEW, "Up/Down scroll  Esc close");
+    pick("zedit " ZE_VERSION, it, n, 0, f, PK_VIEW, "Up/Down scroll  Esc close");
 }
 
 static void c_tabwidth(void)
@@ -1954,8 +1955,8 @@ static void handle_key(int k)
 
 static void usage(void)
 {
-    printf("zeroeditor %s - small text editor for the CardputerZero\n"
-           "usage: zeroeditor [+LINE] [file[:line[:col]]]...   (- reads stdin)\n"
+    printf("zedit %s - small text editor for the CardputerZero (zeroeditor)\n"
+           "usage: zedit [+LINE] [file[:line[:col]]]...   (- reads stdin)\n"
            "  Ctrl+P commands/help, Ctrl+S save, Ctrl+Q quit, Ctrl+O open\n", ZE_VERSION);
 }
 
@@ -1968,9 +1969,9 @@ int main(int argc, char **argv)
     int line = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) { usage(); return 0; }
-        if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--version")) { printf("zeroeditor %s\n", ZE_VERSION); return 0; }
+        if (!strcmp(argv[i], "-v") || !strcmp(argv[i], "--version")) { printf("zedit %s\n", ZE_VERSION); return 0; }
     }
-    if (!isatty(1)) { fprintf(stderr, "zeroeditor: stdout is not a terminal\n"); return 1; }
+    if (!isatty(1)) { fprintf(stderr, "zedit: stdout is not a terminal\n"); return 1; }
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-")) continue;
         Buf *b = buf_new();
@@ -1989,12 +1990,12 @@ int main(int argc, char **argv)
         buf_setup(b);
         add_buf(b);
         int fd = open("/dev/tty", O_RDWR);
-        if (fd < 0) { fprintf(stderr, "zeroeditor: no terminal\n"); return 1; }
+        if (fd < 0) { fprintf(stderr, "zedit: no terminal\n"); return 1; }
         dup2(fd, 0);
         close(fd);
         break;
     }
-    if (!isatty(0)) { fprintf(stderr, "zeroeditor: stdin is not a terminal\n"); return 1; }
+    if (!isatty(0)) { fprintf(stderr, "zedit: stdin is not a terminal\n"); return 1; }
 
     struct sigaction sa = { 0 };
     sa.sa_handler = on_sig;
@@ -2038,7 +2039,7 @@ int main(int argc, char **argv)
         buf_setup(b);
         add_buf(b);
         if (argc <= 1) {
-            char *f = browse(".");
+            char *f = browse(start_dir());
             if (f) { open_file(f, 0, 0); free(f); }
         }
     }

@@ -1,27 +1,26 @@
 CC      ?= gcc
 CFLAGS  ?= -Os -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections
 LDFLAGS ?= -Wl,--gc-sections
-VERSION  = 0.1.0
+VERSION  = 0.1.1
 APPDIR   = /usr/share/APPLaunch
 OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o
 
-zeroeditor: $(OBJ)
+zedit: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ)
 	strip $@
 
 src/%.o: src/%.c src/ze.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-install: zeroeditor
-	install -D -m 755 zeroeditor $(DESTDIR)/usr/bin/zeroeditor
+install: zedit
+	install -D -m 755 zedit $(DESTDIR)/usr/bin/zedit
 	install -D -m 644 assets/zeroeditor.desktop $(DESTDIR)$(APPDIR)/applications/zeroeditor.desktop
 	install -D -m 644 assets/zeroeditor.png $(DESTDIR)$(APPDIR)/share/images/zeroeditor.png
-	ln -sf zeroeditor $(DESTDIR)/usr/bin/ze
 
 uninstall:
-	rm -f /usr/bin/zeroeditor /usr/bin/ze $(APPDIR)/applications/zeroeditor.desktop $(APPDIR)/share/images/zeroeditor.png
+	rm -f /usr/bin/zedit $(APPDIR)/applications/zeroeditor.desktop $(APPDIR)/share/images/zeroeditor.png
 
-deb: zeroeditor
+deb: zedit
 	rm -rf build/deb
 	$(MAKE) install DESTDIR=build/deb
 	install -d build/deb/DEBIAN
@@ -29,7 +28,7 @@ deb: zeroeditor
 	dpkg-deb -Zgzip --build --root-owner-group build/deb zeroeditor_$(VERSION)_arm64.deb
 
 clean:
-	rm -f zeroeditor src/*.o
+	rm -f zedit src/*.o
 	rm -rf build
 
 .PHONY: install uninstall deb clean
