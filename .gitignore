@@ -1,0 +1,5 @@
+zeroeditor
+src/*.o
+build/
+*.deb
+tools/__pycache__/

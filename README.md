@@ -1,0 +1,137 @@
+# zeroeditor
+
+A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key keyboard). It runs in a terminal, and is made to feel at home inside [zeroterm](https://github.com/xnohat/zeroterm). It also works over SSH in any xterm-compatible terminal.
+
+- Written in C with no libraries (no ncurses). The binary is about **135 KB** and uses about **1 MB** of RAM.
+- Syntax highlighting for C/C++, Python, JavaScript/TypeScript, Shell, Go, Rust, Java/Kotlin, Lua, CSS, JSON, Makefile, Markdown, Diff, config files (INI/TOML/YAML/systemd/.desktop) and HTML/XML.
+- Soft wrap (on by default for Markdown and plain text), line numbers, matching-bracket highlight.
+- Undo/redo (one word at a time), find with live highlighting (plain, case or regex), replace with `\1` groups, go to line.
+- Several files at once, a file browser, a command palette that doubles as help.
+- Auto-indent, Tab/Shift+Tab on a selection, comment toggle, move/duplicate lines.
+- Clipboard shared with zeroterm (`ztcopy`/`ztpaste`). Over SSH it uses OSC 52.
+- Vietnamese input through zeroterm's vnimed (Alt+Z). CJK and emoji widths match zeroterm.
+- Run the current file (F5). Pipe the selection through a shell command (Alt+X).
+- Safe saves (temp file + rename, keeps permissions). Offers `sudo` when a file is read-only. Remembers the cursor position per file. Saves `file.save` if the terminal dies.
+
+> Tiếng Việt: [xem bên dưới](#tiếng-việt)
+
+## Install
+
+```bash
+sudo apt install ./zeroeditor_0.1.0_arm64.deb
+```
+
+Or from source (needs only `gcc` and `make`):
+
+```bash
+make && sudo make install
+```
+
+This installs `/usr/bin/zeroeditor` (with the short alias `ze`) and a **ZeroEditor** launcher icon. The icon runs `zeroterm -e zeroeditor`. The launcher reads its app list only at startup, so run `systemctl --user restart APPLaunch` (or reboot) to see the icon.
+
+## Usage
+
+```bash
+zeroeditor                  # file browser in the current folder
+zeroeditor notes.md app.py  # open several files (Alt+, / Alt+. to switch)
+zeroeditor main.c:120       # open at line 120 (also file:line:col and +LINE file)
+zeroeditor ~/project        # browse a folder
+dmesg | zeroeditor -        # edit text from a pipe
+```
+
+Set it as your editor: `export EDITOR=zeroeditor` (git, crontab -e, ...).
+
+## Keys
+
+The CardputerZero has no arrow keys. In zeroterm: **Fn+F/X/Z/C** = ↑ ↓ ← →, **Fn+K/N** = Home/End, **Fn+L/M** = PgUp/PgDn, **Fn+1…0** = F1…F10. Ctrl/Alt/Shift are sticky: tap once for the next key, tap twice to lock.
+
+zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl keys.
+
+| Key | Action |
+|---|---|
+| **Ctrl+P** | Command palette: every command with its key. Type to filter. |
+| **F1** | Keyboard help |
+| Ctrl+S / Alt+A | Save / Save as |
+| Ctrl+O / Ctrl+N | Open (file browser) / New file |
+| Ctrl+W / Ctrl+Q | Close file / Quit (asks before discarding changes) |
+| Ctrl+E, Alt+, / Alt+. | List of open files, previous / next file |
+| Ctrl+Z / Ctrl+Y | Undo / Redo |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / Cut / Paste. With no selection they act on the whole line. |
+| **Ctrl+Space** or Alt+M | Start a selection, then move with the arrows. Esc ends it. |
+| Shift+← / → | Select by character |
+| Ctrl+A / Ctrl+L | Select all / Select line (repeat to grow) |
+| Ctrl+K | Cut line. Pressing it again adds more lines to the clipboard. |
+| Ctrl+D | Duplicate line or selection |
+| Ctrl+↑ / Ctrl+↓ | Move line(s) up / down |
+| Ctrl+← / → | Previous / next word |
+| Ctrl+Home / End | Start / end of the file |
+| Tab / Shift+Tab | Indent / unindent (the selected lines) |
+| Alt+/ | Toggle comment |
+| Alt+Backspace / Alt+D | Delete the word to the left / right |
+| Ctrl+F | Find. ↑/↓ = previous/next match, Alt+C = match case, Alt+R = regex. Enter keeps the match. Esc goes back. |
+| F3 / Shift+F3 | Find next / previous |
+| Ctrl+R | Replace. Then y / n / a (all) / q at each match. Regex mode supports `\1`…`\9`. |
+| Ctrl+G | Go to line (`120`, `120:5`, `+10`, `-1`) |
+| Ctrl+] | Jump to the matching bracket |
+| F5 / Shift+F5 | Run the file / set the run command (`%f` file, `%d` folder, `%n` name) |
+| Alt+X | Run a shell command. With a selection, the selection is piped through it (`sort`, `jq .`, `column -t` ...). Without one, the output is inserted. |
+| Alt+L / Alt+W | Line numbers / soft wrap |
+| Esc | Clear the selection and the search highlight |
+
+Default run commands: `python3`, `bash`, `node`, `go run`, `lua`, `java`, gcc/g++ (or `make` when a Makefile is next to the file), `rustc`. HTML opens in zerobrowser.
+
+## Settings
+
+`~/.config/zeroeditor/config` (written when you change them from the palette):
+
+```ini
+tabwidth = 4
+numbers = 1
+autoindent = 1
+wrap = auto      # auto (Markdown/text), on, off
+```
+
+Indentation (tabs or spaces, and its width) is detected from each file. Cursor positions are kept in `~/.local/state/zeroeditor/positions`.
+
+## Building and testing
+
+```bash
+make              # ./zeroeditor
+make deb          # zeroeditor_<version>_arm64.deb
+python3 tools/test.py   # end-to-end tests in a pseudo-terminal (needs python3-pyte)
+```
+
+`tools/ze-test.py` drives the editor in a pty and reads the screen with pyte. The tests type real key sequences and check the saved files.
+
+Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/draw.c` (layout, wrapping, drawing), `src/syntax.c` (highlighting), `src/ui.c` (prompt, lists, file browser).
+
+---
+
+## Tiếng Việt
+
+**zeroeditor** là trình soạn thảo văn bản nhỏ cho **CardputerZero**, chạy trong terminal, hợp nhất là chạy trong zeroterm. Qua SSH cũng dùng được.
+
+- Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
+- Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
+- Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
+- Mở nhiều file cùng lúc, có trình duyệt file và bảng lệnh (Ctrl+P) kiêm trang trợ giúp.
+- Clipboard dùng chung với zeroterm. Gõ tiếng Việt qua vnimed (Alt+Z trong zeroterm).
+- F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
+- Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
+
+**Cài:** `sudo apt install ./zeroeditor_0.1.0_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zeroeditor file.txt` hoặc `ze file.txt`.
+
+**Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
+
+- **Ctrl+P**: xem mọi lệnh kèm phím tắt
+- Ctrl+S: lưu, Ctrl+Q: thoát
+- Ctrl+O: mở file, Ctrl+N: file mới
+- Ctrl+Z / Ctrl+Y: undo / redo
+- Ctrl+Space: bắt đầu chọn rồi di chuyển bằng mũi tên
+- Ctrl+C / X / V: copy / cut / paste (không chọn gì thì áp dụng cho cả dòng)
+- Ctrl+F: tìm, Ctrl+R: thay thế
+- Ctrl+G: nhảy tới dòng
+- Alt+/: comment
+- F5: chạy file
+
+Bảng đầy đủ xem phần **Keys** ở trên.
