@@ -11,6 +11,9 @@ shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D + "/home")
 ENV = {"HOME": D + "/home", "XDG_CONFIG_HOME": D + "/home/.config", "XDG_STATE_HOME": D + "/home/.state"}
 fails = 0
+# the older tests share one HOME: keep them off the session (tested separately below)
+os.makedirs(D + "/home/.config/zeroeditor")
+open(D + "/home/.config/zeroeditor/config", "w").write("session = 0\n")
 
 
 def mk(name, content):
@@ -485,6 +488,91 @@ def stdin_read():
     check("reads stdin", "from pipe" in t.text(), t.text())
     t.send(ctrl('q')); t.send("n", 0.2)
     t.close()
+
+
+# ---- session: tabs and unsaved edits survive quit, kill and power loss ----
+SD = D + "/sess"
+SENV = {"HOME": SD, "XDG_CONFIG_HOME": SD + "/.config", "XDG_STATE_HOME": SD + "/.state"}
+os.makedirs(SD)
+
+
+def srun(args=(), **kw):
+    return z.ZE(list(args), env=SENV, cwd=D, **kw)
+
+
+def wait_dead(t, secs=2):
+    end = time.time() + secs
+    while time.time() < end and t.alive(): time.sleep(0.05)
+    return not t.alive()
+
+
+@test
+def session_hot_exit_restore():
+    a = mk("sa.txt", "alpha\n"); b = mk("sb.txt", "beta\n")
+    t = srun([a, b])
+    t.send(ctrl('e')); t.send("\r")                    # stay on sb.txt
+    t.send(z.END); t.type(" two")
+    t.send(alt(',')); t.send(z.END); t.type(" one")            # sa.txt
+    t.send(ctrl('n')); t.type("scratch note")                    # untitled
+    t.send(ctrl('q'), 0.3)
+    check("session: Ctrl+Q quits without asking", wait_dead(t), t.status())
+    check("session: files on disk untouched", open(a).read() == "alpha\n" and open(b).read() == "beta\n")
+    t.close()
+    t = srun()
+    check("session: restore message", "Restored 3 files" in t.status(), t.status())
+    check("session: untitled tab is active with its text", "scratch note" in t.text(), t.text())
+    t.send(z.ESC)
+    check("session: untitled is marked unsaved", "untitled*" in t.status(), t.status())
+    t.send(alt(','))
+    check("session: sb.txt edit restored", "beta two" in t.text() and "sb.txt*" in t.status(), t.text())
+    t.send(alt(','))
+    check("session: sa.txt edit restored", "alpha one" in t.text() and "sa.txt*" in t.status(), t.text())
+    t.send(ctrl('z')); t.send(ctrl('z'))                        # " " and "one" are two undo steps
+    check("session: undo history restored", "alpha" in t.text() and "alpha one" not in t.text() and "sa.txt*" not in t.status(), t.text() + "|" + t.status())
+    t.send(ctrl('y')); t.send(ctrl('y')); t.send(ctrl('s'))
+    check("session: save after restore", open(a).read() == "alpha one\n", repr(open(a).read()))
+    t.send(ctrl('q'), 0.3); wait_dead(t); t.close()
+
+
+@test
+def session_survives_kill():
+    t = srun()                                                   # restores the tabs from above
+    t.send(ctrl('e')); t.type("sb.txt"); t.send("\r"); t.send(z.C_HOME); t.type("KILLED ")
+    time.sleep(1.6)                                              # idle autosave
+    os.kill(t.pid, 9); wait_dead(t); t.close()
+    t = srun()
+    check("session: edit survives SIGKILL (power loss)", "KILLED beta two" in t.text(), t.text())
+    t.send(z.C_HOME); t.type("TERM ")
+    os.kill(t.pid, 15)                                           # no idle wait: SIGTERM must save
+    check("session: SIGTERM exits", wait_dead(t))
+    t.close()
+    t = srun()
+    check("session: edit survives SIGTERM", "TERM KILLED beta two" in t.text(), t.text())
+    t2 = srun([os.path.join(D, "sa.txt")])
+    check("session: second zedit runs without the session", "Another zedit" in t2.status(), t2.status())
+    t2.send(ctrl('q'), 0.3); t2.close()
+    t.send(ctrl('q'), 0.3); wait_dead(t); t.close()
+
+
+@test
+def session_external_change_and_close():
+    a = os.path.join(D, "sa.txt")                                # saved and clean in the session
+    open(a, "w").write("changed outside\n")
+    t = srun()
+    t.send(ctrl('e')); t.type("sa.txt"); t.send("\r")
+    check("session: clean file reloaded from disk", "changed outside" in t.text(), t.text())
+    t.send(ctrl('z'))
+    check("session: old history dropped for a changed file", "changed outside" in t.text(), t.text())
+    t.send(ctrl('e')); t.type("sb.txt"); t.send("\r")
+    t.send(ctrl('w'))
+    check("session: closing an unsaved tab still asks", "Save changes" in t.status(), t.status())
+    t.send("n")
+    t.send(ctrl('q'), 0.3); wait_dead(t); t.close()
+    t = srun()
+    check("session: discarded tab not restored", "Restored 2 files" in t.status() and "beta two" not in t.text(), t.status())
+    t.send(ctrl('q'), 0.3); wait_dead(t); t.close()
+    left = sorted(f for f in os.listdir(SD + "/.state/zeroeditor/session") if f[0].isdigit())
+    check("session: only live snapshot files kept", len(left) <= 2, left)
 
 
 print("\n%d failure(s)" % fails)

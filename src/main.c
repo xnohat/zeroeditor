@@ -13,7 +13,7 @@
 
 Buf **B;
 int nb, cb, R = 24, C = 80;
-struct Cfg cfg = { 4, 1, 2, 1 };       /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent */
+struct Cfg cfg = { 4, 1, 2, 1, 1 };    /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session */
 char msg[256];
 int msg_err;
 volatile int g_hup;
@@ -151,13 +151,17 @@ static int csi_key(int p0, int p1, int f)
     return k | mods;
 }
 
-int getkey(void)
+int getkey(void) { return getkey_wait(-1); }
+
+/* like getkey, but K_IDLE if no key comes within ms */
+int getkey_wait(int ms)
 {
     for (;;) {
         if (g_hup) return K_HUP;
         if (g_winch) { g_winch = 0; return K_RESIZE; }
-        int c = rd(-1);
-        if (c == -2) continue;
+        int c = rd(ms);
+        if (c == -1 && ms >= 0) return K_IDLE;
+        if (c < 0) continue;
         if (c == 27) {
             int d = rd(40);
             if (d < 0) return K_ESC;
@@ -277,7 +281,7 @@ int prompt_paste(int k, char *o, int cap)
 }
 
 /* ---- settings and remembered cursor positions ---- */
-static char cfgpath[PATH_MAX], pospath[PATH_MAX];
+static char cfgpath[PATH_MAX], pospath[PATH_MAX], statedir[PATH_MAX];
 
 static void paths_init(void)
 {
@@ -286,11 +290,12 @@ static void paths_init(void)
     if (x && *x) snprintf(cfgpath, sizeof cfgpath, "%s/zeroeditor/config", x);
     else snprintf(cfgpath, sizeof cfgpath, "%s/.config/zeroeditor/config", h);
     x = getenv("XDG_STATE_HOME");
-    if (x && *x) snprintf(pospath, sizeof pospath, "%s/zeroeditor/positions", x);
-    else snprintf(pospath, sizeof pospath, "%s/.local/state/zeroeditor/positions", h);
+    if (x && *x) snprintf(statedir, sizeof statedir, "%s/zeroeditor", x);
+    else snprintf(statedir, sizeof statedir, "%s/.local/state/zeroeditor", h);
+    snprintf(pospath, sizeof pospath, "%s/positions", statedir);
 }
 
-static void mkdirs(const char *file)
+void mkdirs(const char *file)
 {
     char t[PATH_MAX];
     snprintf(t, sizeof t, "%s", file);
@@ -308,6 +313,7 @@ static void cfg_load(void)
         if (sscanf(l, " tabwidth = %d", &n) == 1 && n >= 1 && n <= 16) cfg.tabw = n;
         else if (sscanf(l, " numbers = %d", &n) == 1) cfg.numbers = !!n;
         else if (sscanf(l, " autoindent = %d", &n) == 1) cfg.autoindent = !!n;
+        else if (sscanf(l, " session = %d", &n) == 1) cfg.session = !!n;
         else if (sscanf(l, " wrap = %199s", v) == 1) cfg.wrap = !strcmp(v, "on") ? 1 : !strcmp(v, "off") ? 0 : 2;
     }
     fclose(f);
@@ -318,8 +324,9 @@ static void cfg_save(void)
     mkdirs(cfgpath);
     FILE *f = fopen(cfgpath, "w");
     if (!f) return;
-    fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n",
-            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto");
+    fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n"
+            "# keep open files and unsaved changes for the next start\nsession = %d\n",
+            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session);
     fclose(f);
 }
 
@@ -371,7 +378,7 @@ static void pos_save(void)
 }
 
 /* ---- helpers ---- */
-static void clampc(Buf *b)
+void clampc(Buf *b)
 {
     if (b->cy >= b->n) b->cy = b->n - 1;
     if (b->cy < 0) b->cy = 0;
@@ -434,7 +441,7 @@ static const char *bname(Buf *b)
     return s ? s + 1 : b->path;
 }
 
-static void center(Buf *b) { set_top_row(b, (R - 1) / 2); }
+void center(Buf *b) { set_top_row(b, (R - 1) / 2); }
 
 static void ensure_visible_centered(Buf *b)
 {
@@ -445,7 +452,7 @@ static void ensure_visible_centered(Buf *b)
 static int isword(int c) { return isalnum(c) || c == '_' || c >= 0x80; }
 
 /* ---- buffers ---- */
-static void buf_setup(Buf *b)
+void buf_setup(Buf *b)
 {
     b->lang = lang_detect(b->path, b->ln[0].s);
     const char *nm = langs[b->lang].name;
@@ -456,7 +463,7 @@ static void buf_setup(Buf *b)
     b->stvalid = 0;
 }
 
-static int add_buf(Buf *b)
+int add_buf(Buf *b)
 {
     B = xrealloc(B, (nb + 1) * sizeof(Buf *));
     B[nb] = b;
@@ -541,9 +548,11 @@ static void close_buf(int i)
     if (cb < 0) cb = 0;
 }
 
+/* with a session nothing is lost on quit: unsaved files come back on the next start */
 static void quit_all(void)
 {
-    for (int i = 0; i < nb; i++) if (!confirm_close(i)) return;
+    if (!sess_on) for (int i = 0; i < nb; i++) if (!confirm_close(i)) return;
+    session_write();
     for (int i = 0; i < nb; i++) pos_remember(B[i]);
     pos_save();
     term_restore();
@@ -553,6 +562,13 @@ static void quit_all(void)
 /* write dirty buffers somewhere safe when the terminal goes away */
 static void emergency_save(void)
 {
+    if (sess_on) {
+        session_write();
+        for (int i = 0; i < nb; i++) pos_remember(B[i]);
+        pos_save();
+        term_restore();
+        _exit(0);
+    }
     for (int i = 0; i < nb; i++) {
         Buf *b = B[i];
         if (!buf_dirty(b)) continue;
@@ -678,6 +694,7 @@ static int save_as(Buf *b)
 
 static void run_shell(const char *cmd, const char *dir)
 {
+    session_write();
     term_restore();
     printf("\033[2J\033[H\033[1;33m$ %s\033[0m\n", cmd);
     fflush(stdout);
@@ -1659,6 +1676,9 @@ static const char *keyhelp[] = {
     "Find prompt: Up/Down prev/next match,",
     "Alt+C case sensitive, Alt+R regex.",
     "",
+    "Unsaved work is autosaved: Ctrl+Q keeps",
+    "all tabs and edits for the next start.",
+    "",
     "Settings: ~/.config/zeroeditor/config",
 };
 
@@ -1801,7 +1821,7 @@ static void run_cmd(int id)
     case C_NEW: { Buf *n = buf_new(); buf_setup(n); cb = add_buf(n); set_msg(0, "New file"); break; }
     case C_CLOSE:
         if (!confirm_close(cb)) break;
-        if (nb == 1) { pos_remember(b); pos_save(); term_restore(); exit(0); }
+        if (nb == 1) { pos_remember(b); pos_save(); close_buf(0); session_write(); term_restore(); exit(0); }
         close_buf(cb);
         break;
     case C_QUIT: quit_all(); break;
@@ -2008,6 +2028,14 @@ int main(int argc, char **argv)
     get_size();
     term_raw();         /* before loading: keys typed meanwhile must not be echoed or held in a line */
 
+    int restored = 0, unsaved = 0, busy = 0;
+    if (cfg.session) {
+        if (session_init(statedir)) restored = session_load(&unsaved);
+        else busy = 1;
+    }
+    if (restored) set_msg(0, "Restored %d file%s%s", restored, restored > 1 ? "s" : "",
+                          unsaved ? (unsaved > 1 ? ", some unsaved" : ", 1 unsaved") : "");
+
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (a[0] == '+' && a[1]) { line = atoi(a + 1); continue; }
@@ -2044,13 +2072,23 @@ int main(int argc, char **argv)
         }
     }
     if (cb >= nb) cb = nb - 1;
+    if (busy) set_msg(0, "Another zedit has the session: this one won't autosave");
     if (!msg[0]) set_msg(0, "Ctrl+P commands  F1 keys  Ctrl+S save  Ctrl+Q quit");
+    /* autosave the session after 1 s without keys, and at least every 5 s while typing */
+    struct timespec t0 = { 0 }, t1;
+    int pending = sess_on;
     for (;;) {
         if (g_hup) emergency_save();
         draw();
-        int k = getkey();
+        int k = pending ? getkey_wait(1000) : getkey();
         if (k == K_HUP) emergency_save();
+        if (k == K_IDLE) { session_write(); pending = 0; continue; }
         if (k == K_RESIZE) { get_size(); scr_invalidate(); continue; }
+        if (sess_on) {
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            if (!pending) { pending = 1; t0 = t1; }
+            else if (t1.tv_sec - t0.tv_sec >= 5) { session_write(); t0 = t1; }
+        }
         msg[0] = 0;
         msg_err = 0;
         handle_key(k);

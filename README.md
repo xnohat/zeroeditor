@@ -11,7 +11,8 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 - Clipboard shared with zeroterm (`ztcopy`/`ztpaste`). Over SSH it uses OSC 52.
 - Vietnamese input through zeroterm's vnimed (Alt+Z). CJK and emoji widths match zeroterm.
 - Run the current file (F5). Pipe the selection through a shell command (Alt+X).
-- Safe saves (temp file + rename, keeps permissions). Offers `sudo` when a file is read-only. Remembers the cursor position per file. Saves `file.save` if the terminal dies.
+- Safe saves (temp file + rename, keeps permissions). Offers `sudo` when a file is read-only. Remembers the cursor position per file.
+- Session restore: open tabs, unsaved edits (even in files never saved), undo/redo history and cursors are autosaved (after 1 s idle, at least every 5 s while typing, and on SIGHUP/SIGTERM) and come back on the next start, even after a power cut.
 
 > Tiếng Việt: [xem bên dưới](#tiếng-việt)
 
@@ -55,7 +56,7 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | **F1** | Keyboard help |
 | Ctrl+S / Alt+A | Save / Save as |
 | Ctrl+O / Ctrl+N | Open (file browser) / New file |
-| Ctrl+W / Ctrl+Q | Close file / Quit (asks before discarding changes) |
+| Ctrl+W / Ctrl+Q | Close file (asks before discarding changes) / Quit (keeps everything for next time) |
 | Ctrl+E, Alt+, / Alt+. | List of open files, previous / next file |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / Cut / Paste. With no selection they act on the whole line. |
@@ -94,6 +95,8 @@ wrap = auto      # auto (Markdown/text), on, off
 ```
 
 Indentation (tabs or spaces, and its width) is detected from each file. Cursor positions are kept in `~/.local/state/zeroeditor/positions`.
+
+The session lives in `~/.local/state/zeroeditor/session/` (an `index` plus one snapshot file per unsaved tab and per undo history, written with fsync + atomic rename). `zedit file` adds the file to the restored tabs. Only one zedit owns the session at a time; a second one runs without it and asks before quitting with unsaved changes. Set `session = 0` in the config to turn it off.
 
 ## Building and testing
 

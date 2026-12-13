@@ -14,14 +14,14 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.1.1"
+#define ZE_VERSION "0.2.0"
 
 /* ---- keys ---- */
 enum {
     K_TAB = 9, K_ENTER = 13, K_ESC = 27, K_BS = 127,
     K_UP = 0x110000, K_DOWN, K_LEFT, K_RIGHT, K_HOME, K_END, K_PGUP, K_PGDN, K_INS, K_DEL,
     K_F1, K_F2, K_F3, K_F4, K_F5, K_F6, K_F7, K_F8, K_F9, K_F10, K_F11, K_F12,
-    K_PASTE, K_RESIZE, K_HUP,
+    K_PASTE, K_RESIZE, K_HUP, K_IDLE,
 };
 #define KM_SHIFT 0x1000000
 #define KM_ALT   0x2000000
@@ -56,6 +56,8 @@ typedef struct Buf {
     unsigned group; int lastkind;
     unsigned char *st; int stcap, stvalid;   /* highlighter state at end of each line */
     char run[256];
+    unsigned ver;                   /* bumped by every change to the text */
+    unsigned txt_gen, txt_ver, undo_gen, undo_ver;   /* session snapshot files and the ver they hold */
 } Buf;
 
 /* highlight classes */
@@ -77,7 +79,7 @@ extern const int nlangs;
 /* globals (main.c) */
 extern Buf **B;
 extern int nb, cb, R, C;
-extern struct Cfg { int tabw, numbers, wrap, autoindent; } cfg;
+extern struct Cfg { int tabw, numbers, wrap, autoindent, session; } cfg;
 extern char msg[256]; extern int msg_err;
 #define CB (B[cb])
 
@@ -108,6 +110,8 @@ void buf_mark_saved(Buf *b);
 void buf_begin(Buf *b, int kind);
 void buf_touch(Buf *b, int y);
 void buf_guess_indent(Buf *b);
+void buf_set_text(Buf *b, const char *s, size_t n);
+void buf_ids_seen(unsigned id, unsigned group);
 
 /* syntax (syntax.c) */
 int lang_detect(const char *path, const char *first);
@@ -154,8 +158,20 @@ char *browse(const char *dir);
 const char *start_dir(void);
 void set_msg(int err, const char *fmt, ...);
 
+/* session.c */
+extern int sess_on;
+int session_init(const char *statedir);
+int session_load(int *unsaved);
+void session_write(void);
+
 /* main.c */
 int getkey(void);
+int getkey_wait(int ms);
+void mkdirs(const char *file);
+void buf_setup(Buf *b);
+int add_buf(Buf *b);
+void clampc(Buf *b);
+void center(Buf *b);
 int prompt_paste(int k, char *o, int cap);
 void term_raw(void);
 void term_restore(void);

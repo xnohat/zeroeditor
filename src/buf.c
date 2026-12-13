@@ -222,6 +222,7 @@ static void end_pos(int y, int x, const char *s, int n, int *ey, int *ex)
 
 static void raw_insert(Buf *b, int y, int x, const char *s, int n)
 {
+    b->ver++;
     const char *nl = memchr(s, '\n', n);
     if (!nl) { line_ins(&b->ln[y], x, s, n); return; }
     int k = 0;
@@ -267,6 +268,7 @@ static char *raw_delete(Buf *b, int y1, int x1, int y2, int x2, int *outn)
 {
     char *t = buf_text(b, y1, x1, y2, x2, outn);
     Line *a = &b->ln[y1];
+    b->ver++;
     if (y1 == y2) {
         memmove(a->s + x1, a->s + x2, a->len - x2 + 1);
         a->len -= x2 - x1;
@@ -367,11 +369,35 @@ static void clamp(Buf *b)
     if (b->cx < 0) b->cx = 0;
 }
 
+/* can d be applied here? present: d's text must already be at (y,x). Guards history restored from a session. */
+static int fits(Buf *b, Undo *d, int present)
+{
+    if (d->y < 0 || d->y >= b->n || d->x < 0 || d->x > b->ln[d->y].len || d->len < 0) return 0;
+    if (!present) return 1;
+    int ey, ex, n;
+    end_pos(d->y, d->x, d->text, d->len, &ey, &ex);
+    if (ey >= b->n || ex > b->ln[ey].len) return 0;
+    char *t = buf_text(b, d->y, d->x, ey, ex, &n);
+    int ok = n == d->len && !memcmp(t, d->text, n);
+    free(t);
+    return ok;
+}
+
+static int history_broken(Buf *b)
+{
+    us_free(&b->un);
+    us_free(&b->re);
+    b->saved_id = ~0u;
+    set_msg(1, "Undo history does not match the text; cleared");
+    return 0;
+}
+
 int buf_undo(Buf *b)
 {
     if (!b->un.n) return 0;
     unsigned g = b->un.v[b->un.n - 1].group;
     while (b->un.n && b->un.v[b->un.n - 1].group == g) {
+        if (!fits(b, &b->un.v[b->un.n - 1], b->un.v[b->un.n - 1].type == 'i')) return history_broken(b);
         Undo d = b->un.v[--b->un.n];
         int ey, ex, k;
         if (d.type == 'i') {
@@ -393,6 +419,7 @@ int buf_redo(Buf *b)
     if (!b->re.n) return 0;
     unsigned g = b->re.v[b->re.n - 1].group;
     while (b->re.n && b->re.v[b->re.n - 1].group == g) {
+        if (!fits(b, &b->re.v[b->re.n - 1], b->re.v[b->re.n - 1].type == 'd')) return history_broken(b);
         Undo d = b->re.v[--b->re.n];
         int ey, ex, k;
         end_pos(d.y, d.x, d.text, d.len, &ey, &ex);
@@ -410,6 +437,32 @@ int buf_redo(Buf *b)
 static unsigned state_id(Buf *b) { return b->un.n ? b->un.v[b->un.n - 1].id : 0; }
 int buf_dirty(Buf *b) { return state_id(b) != b->saved_id; }
 void buf_mark_saved(Buf *b) { b->saved_id = state_id(b); }
+
+/* ids from a restored history must not be handed out again */
+void buf_ids_seen(unsigned id, unsigned group)
+{
+    if (id != ~0u && id >= next_id) next_id = id + 1;
+    if (group >= next_group) next_group = group + 1;
+}
+
+/* replace the whole text; lines are split on '\n' exactly (no CRLF or final-newline guessing) */
+void buf_set_text(Buf *b, const char *d, size_t n)
+{
+    int lines = 1;
+    for (size_t i = 0; i < n; i++) lines += d[i] == '\n';
+    for (int i = 0; i < b->n; i++) free(b->ln[i].s);
+    b->n = 0;
+    lines_open(b, 0, lines);
+    size_t p = 0;
+    for (int i = 0; i < lines; i++) {
+        const char *e = p < n ? memchr(d + p, '\n', n - p) : NULL;
+        size_t len = e ? (size_t)(e - d) - p : n - p;
+        line_set(&b->ln[i], d + p, len);
+        p += len + 1;
+    }
+    b->stvalid = 0;
+    b->ver++;
+}
 
 /* ---- files ---- */
 int buf_load(Buf *b, const char *path)
@@ -453,6 +506,7 @@ int buf_load(Buf *b, const char *path)
     }
     free(d);
     b->stvalid = 0;
+    b->ver++;
     return 0;
 }
 

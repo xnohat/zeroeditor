@@ -1,9 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -Os -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections
 LDFLAGS ?= -Wl,--gc-sections
-VERSION  = 0.1.1
+VERSION  = 0.2.0
 APPDIR   = /usr/share/APPLaunch
-OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o
+OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o src/session.o
 
 zedit: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ)
