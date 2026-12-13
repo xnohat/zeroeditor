@@ -6,7 +6,10 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 - Syntax highlighting for C/C++, Python, JavaScript/TypeScript, Shell, Go, Rust, Java/Kotlin, Lua, CSS, JSON, Makefile, Markdown, Diff, config files (INI/TOML/YAML/systemd/.desktop) and HTML/XML.
 - Soft wrap (on by default for Markdown and plain text), line numbers, matching-bracket highlight.
 - Undo/redo (one word at a time), find with live highlighting (plain, case or regex), replace with `\1` groups, go to line.
-- Several files at once, a file browser, a command palette that doubles as help.
+- Tabs row at the top (the current file highlighted, `*` = unsaved) and a classic menu bar (F10): File, Edit, Find, View, Text, Run, Help.
+- Files panel on the left (Ctrl+B): browse folders, open files, create new files, while you edit.
+- Markdown preview (F4): headings, bold/italic/strike, inline code, links, nested and task lists, quotes and GitHub alerts, fenced code with syntax colours, GFM tables (aligned, cells wrap to fit), rules, HTML entities.
+- A file browser and a command palette that doubles as help.
 - Auto-indent, Tab/Shift+Tab on a selection, comment toggle, move/duplicate lines.
 - Clipboard shared with zeroterm (`ztcopy`/`ztpaste`). Over SSH it uses OSC 52.
 - Vietnamese input through zeroterm's vnimed (Alt+Z). CJK and emoji widths match zeroterm.
@@ -19,7 +22,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.1.1_arm64.deb
+sudo apt install ./zeroeditor_0.3.0_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -40,7 +43,7 @@ zedit ~/project        # browse a folder
 dmesg | zedit -        # edit text from a pipe
 ```
 
-With no file, the browser opens in the current folder. From the launcher icon (or when the current folder is `/` or can't be read) it opens in your home folder `~`.
+With no file, the browser opens in the current folder. From the launcher icon (or when the current folder is `/` or can't be read) it opens in your home folder `~`, and new files are saved there too.
 
 Set it as your editor: `export EDITOR=zedit` (git, crontab -e, ...).
 
@@ -53,7 +56,10 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Key | Action |
 |---|---|
 | **Ctrl+P** | Command palette: every command with its key. Type to filter. |
-| **F1** | Keyboard help |
+| **F10** (Fn+0) / Alt+E | Menu bar. ←/→ menus, ↑/↓ items, Enter runs, a letter jumps to a menu, Esc closes. |
+| **F1** | Help: every command with its key, then the CardputerZero key tips |
+| **Ctrl+B** | Files panel: show it, focus it, hide it. In the panel: Enter/→ open, ←/Bksp up, type to jump, Ctrl+N new file in that folder, Alt+H dotfiles, Esc/Tab back to the text. |
+| **F4** | Markdown preview. ↑/↓, PgUp/PgDn (Space/b), Home/End to scroll; Ctrl+B panel; Esc/F4 back to editing at the same place. |
 | Ctrl+S / Alt+A | Save / Save as |
 | Ctrl+O / Ctrl+N | Open (file browser) / New file |
 | Ctrl+W / Ctrl+Q | Close file (asks before discarding changes) / Quit (keeps everything for next time) |
@@ -92,6 +98,8 @@ tabwidth = 4
 numbers = 1
 autoindent = 1
 wrap = auto      # auto (Markdown/text), on, off
+session = 1      # keep tabs and unsaved edits for the next start
+topbar = 1       # tabs/menu row at the top (F10 works either way)
 ```
 
 Indentation (tabs or spaces, and its width) is detected from each file. Cursor positions are kept in `~/.local/state/zeroeditor/positions`.
@@ -108,7 +116,7 @@ python3 tools/test.py   # end-to-end tests in a pseudo-terminal (needs python3-p
 
 `tools/ze-test.py` drives the editor in a pty and reads the screen with pyte. The tests type real key sequences and check the saved files.
 
-Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/draw.c` (layout, wrapping, drawing), `src/syntax.c` (highlighting), `src/ui.c` (prompt, lists, file browser).
+Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/draw.c` (layout, wrapping, drawing), `src/syntax.c` (highlighting), `src/ui.c` (prompt, lists, file browser), `src/session.c` (session restore), `src/panel.c` (files panel), `src/md.c` (Markdown preview).
 
 ---
 
@@ -119,15 +127,20 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
 - Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
 - Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
-- Mở nhiều file cùng lúc, có trình duyệt file và bảng lệnh (Ctrl+P) kiêm trang trợ giúp.
+- Mở nhiều file cùng lúc: thanh tab gọn ở trên cùng, F10 mở menu bar (File, Edit, Find, View...).
+- Ctrl+B: panel file bên trái, bật/tắt tuỳ ý, tạo file mới ngay trong thư mục (Ctrl+N trong panel).
+- F4: xem Markdown đã render (heading, in đậm/nghiêng, list, task, quote, code có màu, bảng).
+- Tự lưu toàn bộ phiên: tab, file chưa lưu, undo, con trỏ; tắt máy mở lại vẫn còn nguyên.
+- Có trình duyệt file và bảng lệnh (Ctrl+P) kiêm trang trợ giúp.
 - Clipboard dùng chung với zeroterm. Gõ tiếng Việt qua vnimed (Alt+Z trong zeroterm).
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.1.1_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.3.0_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 
+- **F10** (Fn+0): menu bar, **F1**: trợ giúp đủ lệnh, **Ctrl+B**: panel file, **F4**: xem Markdown
 - **Ctrl+P**: xem mọi lệnh kèm phím tắt
 - Ctrl+S: lưu, Ctrl+Q: thoát
 - Ctrl+O: mở file, Ctrl+N: file mới

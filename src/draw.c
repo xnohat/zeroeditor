@@ -83,6 +83,17 @@ void scr_row(int r, Abuf *a)
     ab_str(&out, "\033[0m");
 }
 
+/* draw over a row that scr_row already drew; the row is redrawn in full next time */
+void scr_put(int r, int c, Abuf *a)
+{
+    if (r < 0 || r >= prevn) return;
+    free(prev[r]);
+    prev[r] = NULL;
+    ab_fmt(&out, "\033[%d;%dH", r + 1, c + 1);
+    ab_add(&out, a->s ? a->s : "", a->n);
+    ab_str(&out, "\033[0m");
+}
+
 void scr_end(int cy, int cx)
 {
     if (cy >= 0) ab_fmt(&out, "\033[%d;%dH\033[?25h", cy + 1, cx + 1);
@@ -105,9 +116,24 @@ int gutter_w(Buf *b)
     return (d < 2 ? 2 : d) + 1;
 }
 
+/* screen areas: menu bar on row 0, files panel on the left */
+int ui_y0, ui_x0;
+
+void ui_layout(void)
+{
+    ui_y0 = cfg.menubar || menu_active();
+    ui_x0 = panel_shown() ? panel_w() + 1 : 0;
+}
+
+int text_h(void)
+{
+    int h = R - 1 - ui_y0;
+    return h < 1 ? 1 : h;
+}
+
 int text_w(Buf *b)
 {
-    int w = C - gutter_w(b);
+    int w = C - ui_x0 - gutter_w(b);
     return w < 4 ? 4 : w;
 }
 
@@ -208,7 +234,7 @@ void set_top_row(Buf *b, int row)
 /* screen row of the cursor, or -1 / H if above / below the view */
 int cursor_screen_row(Buf *b)
 {
-    int H = R - 1, W = text_w(b);
+    int H = text_h(), W = text_w(b);
     if (b->cy < b->top) return -1;
     if (!b->wrap) return b->cy - b->top;
     int r = cur_row(b->cx, layout(b, b->cy, W));
@@ -221,7 +247,7 @@ int cursor_screen_row(Buf *b)
 
 void scroll_fix(Buf *b)
 {
-    int H = R - 1, W = text_w(b);
+    int H = text_h(), W = text_w(b);
     if (b->top >= b->n) { b->top = b->n - 1; b->topsub = 0; }
     if (!b->wrap) {
         b->topsub = 0;
@@ -263,6 +289,15 @@ static void sgr(Abuf *a, int fg, int bg)
     if (theme[fg].bold) ab_str(a, ";1");
     if (theme[fg].fg >= 0) ab_fmt(a, ";38;5;%d", theme[fg].fg);
     if (bgcol[bg] >= 0) ab_fmt(a, ";48;5;%d", bgcol[bg]);
+    ab_str(a, "m");
+}
+
+void sgr_hl(Abuf *a, int fg, int bg)
+{
+    ab_str(a, "\033[0");
+    if (theme[fg].bold) ab_str(a, ";1");
+    if (theme[fg].fg >= 0) ab_fmt(a, ";38;5;%d", theme[fg].fg);
+    if (bg >= 0) ab_fmt(a, ";48;5;%d", bg);
     ab_str(a, "m");
 }
 
@@ -443,8 +478,8 @@ static void draw_status(Abuf *a, int *pcx)
 void draw(void)
 {
     Buf *b = CB;
-    int H = R - 1, gw = gutter_w(b), W = text_w(b);
-    if (H < 1) H = 1;
+    ui_layout();
+    int H = text_h(), gw = gutter_w(b), W = text_w(b);
     scroll_fix(b);
     find_bracket(b);
     hl_states(b, b->top + H + 1);
@@ -453,12 +488,14 @@ void draw(void)
     int ccnt = layout(b, b->cy, W), cr = cur_row(b->cx, ccnt), cfrom = rs[cr];
     int y = b->top, sub = b->topsub;
     scr_begin();
+    if (ui_y0) { row.n = 0; menubar_row(&row); scr_row(0, &row); }
+#define LEAD(r) do { row.n = 0; if (ui_x0) panel_row(&row, r, H); } while (0)
     for (int r = 0; r < H;) {
-        row.n = 0;
+        LEAD(r);
         if (y >= b->n) {
             if (gw) { ab_str(&row, "\033[38;5;238m"); for (int i = 0; i < gw - 2; i++) ab_add(&row, " ", 1); ab_str(&row, "~"); }
             else ab_str(&row, "\033[38;5;238m~");
-            scr_row(r++, &row);
+            scr_row(ui_y0 + r++, &row);
             continue;
         }
         Line *l = &b->ln[y];
@@ -470,7 +507,7 @@ void draw(void)
         starts[nst] = cnt > nst ? rs[nst] : l->len;
         prep_line(b, y);
         for (; sub < cnt && r < H; sub++, r++) {
-            row.n = 0;
+            LEAD(r);
             if (gw) {
                 if (sub == 0) ab_fmt(&row, y == b->cy ? "\033[0;1;38;5;250m%*d " : "\033[0;38;5;240m%*d ", gw - 1, y + 1);
                 else ab_fmt(&row, "%*s", gw, "");
@@ -484,11 +521,11 @@ void draw(void)
             int used = render_seg(&row, l, from, to, b->wrap ? 0 : b->left, W);
             if (sub == cnt - 1 && bgv[l->len] == BG_SEL && used < W) { sgr(&row, H_NORM, BG_SEL); ab_add(&row, " ", 1); }
             if (y == b->cy && sub == cr) {
-                cy = r;
-                cx = gw + (b->wrap ? vcol(l, cfrom, b->cx) : vcol(l, 0, b->cx) - b->left);
+                cy = ui_y0 + r;
+                cx = ui_x0 + gw + (b->wrap ? vcol(l, cfrom, b->cx) : vcol(l, 0, b->cx) - b->left);
                 if (cx >= C) cx = C - 1;
             }
-            scr_row(r, &row);
+            scr_row(ui_y0 + r, &row);
         }
         y++;
         sub = 0;
@@ -496,6 +533,8 @@ void draw(void)
     int pcx = -1;
     draw_status(&st, &pcx);
     scr_row(R - 1, &st);
+    if (panel_focused() || menu_active()) cy = -1;
     if (P.active) { cy = R - 1; cx = pcx < C ? pcx : C - 1; }
+    menu_overlay();
     scr_end(cy, cx);
 }

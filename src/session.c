@@ -199,7 +199,8 @@ void session_write(void)
 
     Abuf a = { 0 };
     int act = 0, k = 0;
-    ab_fmt(&a, "zeroeditor-session 1\ngen %u\n", gen);
+    ab_fmt(&a, "zeroeditor-session 1\ngen %u\npanel %d\n", gen, panel_is_shown_cfg());
+    if (panel_dir()[0]) ab_line(&a, "pdir", panel_dir());
     for (int i = 0; i < nb; i++) {
         Buf *b = B[i];
         if (!keep(b) || (b->path && strchr(b->path, '\n'))) continue;
@@ -295,7 +296,7 @@ int session_load(int *unsaved)
     size_t cap = 0;
     ssize_t n;
     Rec r;
-    int in = 0, count = 0, start = nb, act = -1, ok = 0;
+    int in = 0, count = 0, start = nb, act = -1, ok = 0, pshow = 0;
     memset(&r, 0, sizeof r);
     if ((n = getline(&l, &cap, f)) <= 0 || strncmp(l, "zeroeditor-session 1", 20)) { free(l); fclose(f); return 0; }
     for (;;) {
@@ -315,6 +316,8 @@ int session_load(int *unsaved)
         *v++ = 0;
         if (!strcmp(l, "gen")) { unsigned g = strtoul(v, NULL, 10); if (g > gen) gen = g; }
         else if (!strcmp(l, "active")) act = atoi(v);
+        else if (!in && !strcmp(l, "pdir")) panel_set_dir(v, 0);
+        else if (!in && !strcmp(l, "panel")) pshow = atoi(v);
         else if (!in) continue;
         else if (!strcmp(l, "path")) { free(r.path); r.path = xstrdup(v); }
         else if (!strcmp(l, "lang")) { free(r.lang); r.lang = xstrdup(v); }
@@ -331,6 +334,7 @@ int session_load(int *unsaved)
     fclose(f);
     (void)ok;
     if (start == 0 && count) cb = act >= 0 && act < count ? act : 0;
+    if (pshow && count) panel_show(1);
     /* the snapshot files we just read are still the current ones; anything newer than gen is junk */
     DIR *d = opendir(sdir);
     if (d) {

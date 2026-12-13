@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.2.0"
+#define ZE_VERSION "0.3.0"
 
 /* ---- keys ---- */
 enum {
@@ -79,7 +79,7 @@ extern const int nlangs;
 /* globals (main.c) */
 extern Buf **B;
 extern int nb, cb, R, C;
-extern struct Cfg { int tabw, numbers, wrap, autoindent, session; } cfg;
+extern struct Cfg { int tabw, numbers, wrap, autoindent, session, menubar; } cfg;
 extern char msg[256]; extern int msg_err;
 #define CB (B[cb])
 
@@ -128,6 +128,11 @@ void scr_invalidate(void);
 void scr_begin(void);
 void scr_row(int r, Abuf *a);
 void scr_end(int cy, int cx);
+void scr_put(int r, int c, Abuf *a);
+void sgr_hl(Abuf *a, int cls, int bg256);
+extern int ui_y0, ui_x0;
+void ui_layout(void);
+int text_h(void);
 int text_w(Buf *b);
 int gutter_w(Buf *b);
 int layout(Buf *b, int y, int W);
@@ -158,6 +163,25 @@ char *browse(const char *dir);
 const char *start_dir(void);
 void set_msg(int err, const char *fmt, ...);
 
+/* panel.c: files panel on the left */
+int panel_shown(void);
+int panel_focused(void);
+int panel_w(void);
+void panel_row(Abuf *a, int r, int H);
+int panel_key(int k);                  /* 1: handled */
+void panel_toggle(void);
+void panel_show(int on);
+void panel_focus(int on);
+void panel_set_dir(const char *dir, int refresh);
+const char *panel_dir(void);
+void panel_refresh(void);
+int panel_is_shown_cfg(void);
+
+/* menu (main.c) */
+int menu_active(void);
+void menubar_row(Abuf *a);
+void menu_overlay(void);
+
 /* session.c */
 extern int sess_on;
 int session_init(const char *statedir);
@@ -170,6 +194,10 @@ int getkey_wait(int ms);
 void mkdirs(const char *file);
 void buf_setup(Buf *b);
 int add_buf(Buf *b);
+int open_file(const char *path, int line, int col);
+
+/* md.c */
+void md_view(Buf *b);
 void clampc(Buf *b);
 void center(Buf *b);
 int prompt_paste(int k, char *o, int cap);

@@ -13,7 +13,7 @@ ENV = {"HOME": D + "/home", "XDG_CONFIG_HOME": D + "/home/.config", "XDG_STATE_H
 fails = 0
 # the older tests share one HOME: keep them off the session (tested separately below)
 os.makedirs(D + "/home/.config/zeroeditor")
-open(D + "/home/.config/zeroeditor/config", "w").write("session = 0\n")
+open(D + "/home/.config/zeroeditor/config", "w").write("session = 0\ntopbar = 0\n")
 
 
 def mk(name, content):
@@ -573,6 +573,76 @@ def session_external_change_and_close():
     t.send(ctrl('q'), 0.3); wait_dead(t); t.close()
     left = sorted(f for f in os.listdir(SD + "/.state/zeroeditor/session") if f[0].isdigit())
     check("session: only live snapshot files kept", len(left) <= 2, left)
+
+
+# ---- 0.3: tabs/menu row, files panel, Markdown preview, launcher folder ----
+UD = D + "/ui"
+UENV = {"HOME": UD, "XDG_CONFIG_HOME": UD + "/.config", "XDG_STATE_HOME": UD + "/.state"}
+os.makedirs(UD + "/proj")
+F10, F4 = "\033[21~", "\033OS"
+
+
+@test
+def tabs_and_menu():
+    a = mk("ta.txt", "aaa\n"); b = mk("tb.txt", "bbb\n")
+    t = z.ZE([a, b], env=UENV, cwd=D)
+    top = t.lines()[0]
+    check("tabs row lists both files", "ta.txt" in top and "tb.txt" in top, top)
+    t.type("x")
+    check("dirty tab marked", "tb.txt*" in t.lines()[0], t.lines()[0])
+    t.send(F10)
+    check("F10 shows the menu bar", "File" in t.lines()[0] and "Help" in t.lines()[0], t.lines()[0])
+    check("File menu has New file", any("New file" in l and "Ctrl+N" in l for l in t.lines()), t.text())
+    t.send(z.RIGHT); t.send(z.RIGHT)
+    check("Right moves to Find menu", any("Go to line" in l for l in t.lines()), t.text())
+    t.send(z.LEFT); t.send(z.LEFT); t.send(z.DOWN); t.send("\r")             # File > Open file...
+    check("menu runs the command (open browser)", "Bksp up" in t.status(), t.status())
+    t.send(z.ESC); t.send(z.ESC)
+    t.send(F10); t.send(z.ESC)
+    check("Esc closes the menu, tabs back", "ta.txt" in t.lines()[0], t.lines()[0])
+    t.send(z.ctrl('z')); t.send(z.ctrl('q'), 0.3); t.close()
+
+
+@test
+def files_panel():
+    mk("ui/proj/one.py", "print(1)\n"); mk("ui/proj/two.md", "# two\n")
+    t = z.ZE([D + "/ui/proj/one.py"], env=UENV, cwd=D)
+    t.send(z.ctrl('b'))
+    txt = t.text()
+    check("panel shows the file's folder", "proj/" in txt and "two.md" in txt and "\u2502" in txt, txt)
+    t.type("tw"); t.send("\r")
+    check("type-to-jump + Enter opens file", "two.md" in t.status() or "# two" in t.text(), t.text())
+    t.send(z.ctrl('b')); t.send(z.ctrl('n')); t.type("three.txt"); t.send("\r"); t.type("3"); t.send(z.ctrl('s'))
+    check("Ctrl+N in panel creates a file there", os.path.exists(D + "/ui/proj/three.txt"), os.listdir(D + "/ui/proj"))
+    t.send(z.ctrl('b')); t.send(z.ctrl('b'))
+    check("Ctrl+B hides the panel", "\u2502" not in t.text(), t.text())
+    t.send(z.ctrl('q'), 0.3); t.close()
+
+
+@test
+def markdown_preview():
+    p = mk("ui/proj/doc.md", "# Title\n\nSome **bold** and `code`.\n\n- a\n- [x] done\n\n| A | B |\n|---|--:|\n| 1 | 22 |\n\n> quote\n")
+    t = z.ZE([p], env=UENV, cwd=D)
+    t.send(F4)
+    txt = t.text()
+    check("preview status", "PREVIEW" in t.status(), t.status())
+    check("heading without #", "Title" in txt and "# Title" not in txt, txt)
+    check("inline markers removed", "Some bold and code." in txt, txt)
+    check("bullets and task", "\u2022 a" in txt and "[x] done" in txt, txt)
+    check("table drawn", "\u250c" in txt and "\u2502 1 \u2502 22 \u2502" in txt, txt)
+    t.send(z.END)
+    check("quote bar", "\u2502 quote" in t.text(), t.text())
+    t.send(z.ESC)
+    check("Esc back to editing", "PREVIEW" not in t.status(), t.status())
+    t.send(z.ctrl('q'), 0.3); t.close()
+
+
+@test
+def launcher_start_folder():
+    t = z.ZE([], env=UENV, cwd="/usr/share/APPLaunch")
+    t.send(z.ESC); t.send(z.ctrl('n')); t.type("x"); t.send(z.alt('a'))
+    check("save-as from the launcher defaults to ~", ("Save as: " + UD + "/") in t.status(), t.status())
+    t.send(z.ESC); t.send(z.ctrl('z')); t.send(z.ctrl('q'), 0.3); t.close()
 
 
 print("\n%d failure(s)" % fails)

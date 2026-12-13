@@ -1,9 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -Os -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections
 LDFLAGS ?= -Wl,--gc-sections
-VERSION  = 0.2.0
+VERSION  = 0.3.0
 APPDIR   = /usr/share/APPLaunch
-OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o src/session.o
+OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o src/session.o src/panel.o src/md.o
 
 zedit: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ)
@@ -24,7 +24,7 @@ deb: zedit
 	rm -rf build/deb
 	$(MAKE) install DESTDIR=build/deb
 	install -d build/deb/DEBIAN
-	printf 'Package: zeroeditor\nVersion: $(VERSION)\nArchitecture: arm64\nMaintainer: zeroeditor\nDepends: libc6\nRecommends: zeroterm\nSection: editors\nPriority: optional\nDescription: Small text editor for the M5 CardputerZero\n Terminal text editor sized for a 320x170 screen and a 46-key keyboard:\n syntax highlighting, soft wrap, undo/redo, find/replace, several files,\n zeroterm clipboard and Vietnamese input.\n' > build/deb/DEBIAN/control
+	printf 'Package: zeroeditor\nVersion: $(VERSION)\nArchitecture: arm64\nMaintainer: zeroeditor\nDepends: libc6\nRecommends: zeroterm\nSection: editors\nPriority: optional\nDescription: Small text editor for the M5 CardputerZero\n Terminal text editor sized for a 320x170 screen and a 46-key keyboard:\n syntax highlighting, tabs, menu bar, files panel, Markdown preview,\n session restore, find/replace, zeroterm clipboard and Vietnamese input.\n' > build/deb/DEBIAN/control
 	dpkg-deb -Zgzip --build --root-owner-group build/deb zeroeditor_$(VERSION)_arm64.deb
 
 clean:

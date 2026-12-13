@@ -13,7 +13,7 @@
 
 Buf **B;
 int nb, cb, R = 24, C = 80;
-struct Cfg cfg = { 4, 1, 2, 1, 1 };    /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session */
+struct Cfg cfg = { 4, 1, 2, 1, 1, 1 }; /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session, top bar */
 char msg[256];
 int msg_err;
 volatile int g_hup;
@@ -314,6 +314,7 @@ static void cfg_load(void)
         else if (sscanf(l, " numbers = %d", &n) == 1) cfg.numbers = !!n;
         else if (sscanf(l, " autoindent = %d", &n) == 1) cfg.autoindent = !!n;
         else if (sscanf(l, " session = %d", &n) == 1) cfg.session = !!n;
+        else if (sscanf(l, " topbar = %d", &n) == 1) cfg.menubar = !!n;
         else if (sscanf(l, " wrap = %199s", v) == 1) cfg.wrap = !strcmp(v, "on") ? 1 : !strcmp(v, "off") ? 0 : 2;
     }
     fclose(f);
@@ -325,8 +326,9 @@ static void cfg_save(void)
     FILE *f = fopen(cfgpath, "w");
     if (!f) return;
     fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n"
-            "# keep open files and unsaved changes for the next start\nsession = %d\n",
-            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session);
+            "# keep open files and unsaved changes for the next start\nsession = %d\n"
+            "# tabs + menu row at the top (F10 opens the menu either way)\ntopbar = %d\n",
+            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar);
     fclose(f);
 }
 
@@ -441,12 +443,12 @@ static const char *bname(Buf *b)
     return s ? s + 1 : b->path;
 }
 
-void center(Buf *b) { set_top_row(b, (R - 1) / 2); }
+void center(Buf *b) { ui_layout(); set_top_row(b, text_h() / 2); }
 
 static void ensure_visible_centered(Buf *b)
 {
     int r = cursor_screen_row(b);
-    if (r < 0 || r >= R - 1) center(b);
+    if (r < 0 || r >= text_h()) center(b);
 }
 
 static int isword(int c) { return isalnum(c) || c == '_' || c >= 0x80; }
@@ -482,7 +484,7 @@ static char *abspath(const char *p)
     return xstrdup(t);
 }
 
-static int open_file(const char *path, int line, int col)
+int open_file(const char *path, int line, int col)
 {
     char *ap = abspath(path);
     for (int i = 0; i < nb; i++)
@@ -667,9 +669,10 @@ static int save_buf(Buf *b, int force)
 static int save_as(Buf *b)
 {
     char p[PATH_MAX], cwd[PATH_MAX];
+    (void)cwd;
     if (b->path) snprintf(p, sizeof p, "%s", b->path);
-    else if (getcwd(cwd, sizeof cwd)) snprintf(p, sizeof p, "%s/", cwd);
-    else p[0] = 0;
+    else if (panel_shown() && panel_dir()[0]) snprintf(p, sizeof p, "%s/", strcmp(panel_dir(), "/") ? panel_dir() : "");
+    else snprintf(p, sizeof p, "%s/", strcmp(start_dir(), "/") ? start_dir() : "");
     if (!prompt("Save as:", p, sizeof p, NULL) || !p[0]) return 0;
     if (p[0] == '~' && p[1] == '/') {
         char t[PATH_MAX];
@@ -689,6 +692,7 @@ static int save_as(Buf *b)
     int lang = b->lang;
     if (!save_buf(b, 1)) return 0;
     if (!lang) buf_setup(b);
+    if (panel_shown()) panel_refresh();
     return 1;
 }
 
@@ -1077,7 +1081,7 @@ static void mv_home(Buf *b)
 
 static void page(Buf *b, int dir)
 {
-    int H = R - 1, row = cursor_screen_row(b);
+    int H = text_h(), row = cursor_screen_row(b);
     if (row < 0 || row >= H) row = H / 2;
     for (int i = 0; i < H - 1; i++) mv_vert(b, dir);
     set_top_row(b, row);
@@ -1679,17 +1683,18 @@ static const char *keyhelp[] = {
     "Unsaved work is autosaved: Ctrl+Q keeps",
     "all tabs and edits for the next start.",
     "",
+    "F10 (Fn+0) or Alt+E: menu bar. Left/Right",
+    "menus, Enter runs, Esc closes.",
+    "Ctrl+B: files panel. In the panel: Enter",
+    "open, Left/Bksp up, type to jump, Ctrl+N",
+    "new file here, Alt+H dotfiles, Esc/Tab",
+    "back to the text.",
+    "F4: Markdown preview (Esc to edit).",
+    "",
     "Settings: ~/.config/zeroeditor/config",
 };
 
-static void c_keyhelp(void)
-{
-    int n = sizeof keyhelp / sizeof keyhelp[0];
-    Item it[64];
-    for (int i = 0; i < n; i++) it[i] = (Item){ (char *)keyhelp[i], NULL, 0 };
-    char f[4] = "";
-    pick("zedit " ZE_VERSION, it, n, 0, f, PK_VIEW, "Up/Down scroll  Esc close");
-}
+static void c_keyhelp(void);
 
 static void c_tabwidth(void)
 {
@@ -1741,11 +1746,16 @@ enum {
     C_UNDO, C_REDO, C_COPY, C_CUT, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP, C_LDOWN,
     C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET,
     C_RUN, C_SETRUN, C_SHELL, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE, C_CRLF, C_TRIM, C_SORT,
-    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND,
+    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND, C_MENU, C_PALETTE, C_PANEL, C_MDVIEW, C_TOPBAR,
 };
 
 static const struct { int id; const char *name, *keys; } cmds[] = {
-    { C_KEYS, "Keyboard help (Fn arrows, sticky keys)", "F1" },
+    { C_KEYS, "Help: keys and all commands", "F1" },
+    { C_MENU, "Menu bar", "F10" },
+    { C_PALETTE, "Command palette...", "Ctrl+P" },
+    { C_PANEL, "Files panel (show/focus/hide)", "Ctrl+B" },
+    { C_MDVIEW, "Markdown preview", "F4" },
+    { C_TOPBAR, "Toggle tabs/menu row", "" },
     { C_SAVE, "Save", "Ctrl+S" },
     { C_SAVEAS, "Save as...", "Alt+A" },
     { C_OPEN, "Open file...", "Ctrl+O" },
@@ -1798,6 +1808,168 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_INFO, "File info", "" },
 };
 #define NCMDS (int)(sizeof cmds / sizeof cmds[0])
+
+static int cmd_at(int id)
+{
+    for (int i = 0; i < NCMDS; i++) if (cmds[i].id == id) return i;
+    return 0;
+}
+
+static void c_keyhelp(void)
+{
+    int nk = sizeof keyhelp / sizeof keyhelp[0], n = 0;
+    Item *it = xrealloc(NULL, (nk + NCMDS + 4) * sizeof(Item));
+    it[n++] = (Item){ "All commands (also in F10 menu, Ctrl+P):", NULL, 0 };
+    for (int i = 0; i < NCMDS; i++) it[n++] = (Item){ (char *)cmds[i].name, cmds[i].keys, 0 };
+    it[n++] = (Item){ "", NULL, 0 };
+    for (int i = 0; i < nk; i++) it[n++] = (Item){ (char *)keyhelp[i], NULL, 0 };
+    char f[4] = "";
+    pick("zedit " ZE_VERSION " help", it, n, 0, f, PK_VIEW, "Up/Down scroll  Esc close");
+    free(it);
+}
+
+/* ---- menu bar (F10) and tabs row ---- */
+static const struct { const char *title; int ids[24]; } menus[] = {
+    { "File", { C_NEW, C_OPEN, C_PANEL, C_SAVE, C_SAVEAS, C_SAVEALL, C_RELOAD, C_CLOSE, C_QUIT } },
+    { "Edit", { C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP,
+                C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_DATE } },
+    { "Find", { C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET } },
+    { "View", { C_BUFS, C_NEXTB, C_PREVB, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX } },
+    { "Text", { C_TABW, C_INDMODE, C_AUTOIND, C_CRLF, C_TRIM, C_SORT, C_UPPER, C_LOWER } },
+    { "Run", { C_RUN, C_SETRUN, C_SHELL } },
+    { "Help", { C_KEYS, C_PALETTE, C_INFO } },
+};
+#define NMENUS (int)(sizeof menus / sizeof menus[0])
+static int m_on, m_menu, m_sel, m_top;
+
+int menu_active(void) { return m_on; }
+
+static int menu_n(int m) { int n = 0; while (n < 24 && menus[m].ids[n]) n++; return n; }
+static int menu_x(int m) { int x = 0; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 2; return x; }
+
+static int tab_w(int i)
+{
+    int w = strwidth(bname(B[i]));
+    if (w > 14) w = 14;
+    return w + 2 + buf_dirty(B[i]);
+}
+
+void menubar_row(Abuf *a)
+{
+    int w = 0;
+    if (m_on) {
+        ab_str(a, "\033[0;38;5;252;48;5;237m");
+        for (int i = 0; i < NMENUS && w < C; i++) {
+            ab_str(a, i == m_menu ? "\033[1;38;5;255;48;5;25m " : "\033[22;38;5;252;48;5;237m ");
+            w += 1 + ab_trunc(a, menus[i].title, C - w - 1);
+            if (w < C) { ab_add(a, " ", 1); w++; }
+        }
+        ab_str(a, "\033[0;48;5;237m");
+        while (w < C) { ab_add(a, " ", 1); w++; }
+        return;
+    }
+    /* tabs: "= name  name*  name" with the current one highlighted, scrolled to keep it visible */
+    ab_str(a, "\033[0;1;38;5;214;48;5;236m\xe2\x89\xa1");
+    w = 1;
+    int avail = C - 1, first = 0;
+    for (;;) {
+        int t = 0;
+        for (int i = first; i <= cb; i++) t += tab_w(i);
+        if (t <= avail - (first ? 1 : 0) || first == cb) break;
+        first++;
+    }
+    if (first) { ab_str(a, "\033[0;38;5;244;48;5;236m<"); w++; }
+    for (int i = first; i < nb && w < C; i++) {
+        int cur = i == cb, tw = tab_w(i);
+        int more = i + 1 < nb;
+        if (w + tw > C - (more ? 1 : 0) && i != cb) { ab_str(a, "\033[0;38;5;244;48;5;236m>"); w++; break; }
+        ab_str(a, cur ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;248;48;5;236m ");
+        w++;
+        char nm[64];
+        snprintf(nm, sizeof nm, "%s", bname(B[i]));
+        int nw = strwidth(nm);
+        if (nw > 14) {
+            w += ab_trunc(a, nm, 13);
+            ab_str(a, "~");
+            w++;
+        } else w += ab_trunc(a, nm, C - w);
+        if (buf_dirty(B[i]) && w < C) { ab_str(a, cur ? "\033[38;5;214m*" : "\033[38;5;172m*"); w++; }
+        if (w < C) { ab_add(a, " ", 1); w++; }
+    }
+    ab_str(a, "\033[0;48;5;236m");
+    while (w < C) { ab_add(a, " ", 1); w++; }
+}
+
+void menu_overlay(void)
+{
+    if (!m_on) return;
+    int n = menu_n(m_menu), nw = 0, kw = 0;
+    for (int i = 0; i < n; i++) {
+        int c = cmd_at(menus[m_menu].ids[i]);
+        int a = strwidth(cmds[c].name), b = strwidth(cmds[c].keys);
+        if (a > nw) nw = a;
+        if (b > kw) kw = b;
+    }
+    int w = 1 + nw + (kw ? 2 + kw : 0) + 1;
+    if (w > C) w = C;
+    int x = menu_x(m_menu);
+    if (x + w > C) x = C - w;
+    int H = R - 2;
+    if (m_sel < m_top) m_top = m_sel;
+    if (m_sel >= m_top + H) m_top = m_sel - H + 1;
+    static Abuf a;
+    for (int r = 0; r < H && m_top + r < n; r++) {
+        int i = m_top + r, c = cmd_at(menus[m_menu].ids[i]);
+        a.n = 0;
+        int cur = i == m_sel;
+        ab_str(&a, cur ? "\033[0;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
+        int u = 1 + ab_trunc(&a, cmds[c].name, w - 2);
+        int kk = cmds[c].keys[0] ? strwidth(cmds[c].keys) : 0;
+        if (kk && u + 2 + kk <= w - 1) {
+            for (; u < w - 1 - kk; u++) ab_add(&a, " ", 1);
+            ab_str(&a, cur ? "\033[38;5;153m" : "\033[38;5;245m");
+            u += ab_trunc(&a, cmds[c].keys, kk);
+        }
+        for (; u < w; u++) ab_add(&a, " ", 1);
+        scr_put(1 + r, x, &a);
+    }
+    if (m_top + H < n) {          /* more below */
+        a.n = 0;
+        ab_str(&a, "\033[0;1;38;5;214;48;5;238mv");
+        scr_put(H, x, &a);
+    }
+}
+
+static void run_cmd(int id);
+
+static void menu_run(int which)
+{
+    m_on = 1; m_menu = which; m_sel = 0; m_top = 0;
+    int id = 0;
+    scr_invalidate();
+    for (;;) {
+        draw();
+        int k = getkey();
+        if (k == K_RESIZE) { get_size(); scr_invalidate(); continue; }
+        if (k == K_HUP) break;
+        int n = menu_n(m_menu);
+        if (k == K_ESC || k == K_F10 || k == CTRL('c') || k == CTRL('q') || k == (KM_ALT | 'e')) break;
+        else if (k == K_LEFT || k == (KM_SHIFT | K_TAB)) { m_menu = (m_menu + NMENUS - 1) % NMENUS; m_sel = m_top = 0; }
+        else if (k == K_RIGHT || k == K_TAB) { m_menu = (m_menu + 1) % NMENUS; m_sel = m_top = 0; }
+        else if (k == K_UP) m_sel = (m_sel + n - 1) % n;
+        else if (k == K_DOWN) m_sel = (m_sel + 1) % n;
+        else if (k == K_PGUP || k == K_HOME) m_sel = 0;
+        else if (k == K_PGDN || k == K_END) m_sel = n - 1;
+        else if (k == K_ENTER) { id = menus[m_menu].ids[m_sel]; break; }
+        else if (k < 128 && isalpha(k)) {
+            for (int i = 0; i < NMENUS; i++)
+                if (tolower(menus[i].title[0]) == tolower(k)) { m_menu = i; m_sel = m_top = 0; break; }
+        }
+    }
+    m_on = 0;
+    scr_invalidate();
+    if (id) run_cmd(id);
+}
 
 static void run_cmd(int id);
 
@@ -1872,6 +2044,11 @@ static void run_cmd(int id)
     case C_DATE: { char t[64]; time_t now = time(NULL); strftime(t, sizeof t, "%Y-%m-%d %H:%M", localtime(&now)); buf_begin(b, 0); type_text(b, t, strlen(t)); break; }
     case C_INFO: c_info(b); break;
     case C_KEYS: c_keyhelp(); break;
+    case C_MENU: menu_run(0); break;
+    case C_PALETTE: c_palette(); break;
+    case C_PANEL: panel_toggle(); break;
+    case C_MDVIEW: md_view(b); break;
+    case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); scr_invalidate(); break;
     }
 }
 
@@ -1967,6 +2144,9 @@ static void handle_key(int k)
     case KM_ALT | 'l': run_cmd(C_NUMS); return;
     case KM_ALT | 'w': run_cmd(C_WRAP); return;
     case CTRL('p'): case K_F2: c_palette(); return;
+    case K_F10: case K_F9: case KM_ALT | 'e': run_cmd(C_MENU); return;
+    case CTRL('b'): run_cmd(C_PANEL); return;
+    case K_F4: run_cmd(C_MDVIEW); return;
     case K_F1: run_cmd(C_KEYS); return;
     case K_INS: return;
     }
@@ -2072,6 +2252,8 @@ int main(int argc, char **argv)
         }
     }
     if (cb >= nb) cb = nb - 1;
+    /* no useful current folder (launcher starts us in /usr/share/APPLaunch): work from home */
+    if (chdir(start_dir())) {}
     if (busy) set_msg(0, "Another zedit has the session: this one won't autosave");
     if (!msg[0]) set_msg(0, "Ctrl+P commands  F1 keys  Ctrl+S save  Ctrl+Q quit");
     /* autosave the session after 1 s without keys, and at least every 5 s while typing */
@@ -2091,7 +2273,7 @@ int main(int argc, char **argv)
         }
         msg[0] = 0;
         msg_err = 0;
-        handle_key(k);
+        if (!(panel_focused() && panel_key(k))) handle_key(k);
         lastcmd = thiscmd;
         if (cb >= nb) cb = nb - 1;
         clampc(CB);
