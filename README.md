@@ -24,7 +24,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.5.1_arm64.deb
+sudo apt install ./zeroeditor_0.5.2_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -89,7 +89,7 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | F5 / Shift+F5 | Run the file / set the run command (`%f` file, `%d` folder, `%n` name) |
 | Alt+X | Run a shell command. With a selection, the selection is piped through it (`sort`, `jq .`, `column -t` ...). Without one, the output is inserted. |
 | Alt+L / Alt+W | Line numbers / soft wrap |
-| Alt+1 / Alt+2 | Smaller / bigger text. In zeroterm 0.1.12+ only the text gets bigger; the menu, tabs and status rows keep the small font. Also View > Bigger/Smaller text. Saved as `textsize` in the config. In other terminals (SSH, xterm, Konsole, Windows Terminal, GNOME Terminal) Alt+2 switches the text rows to VT100 double size (ESC # 3/4: 2x, half the columns) and Alt+1 back; saved as `bigtext`. Terminals without it (iTerm2, Alacritty, kitty, tmux) show each line twice: press Alt+1. |
+| Ctrl+1 / Ctrl+2 | Smaller / bigger text. In zeroterm 0.1.13+ only the text gets bigger; the menu, tabs and status rows keep the small font. Also View > Bigger/Smaller text. Saved as `textsize` in the config. In other terminals (SSH, xterm, Konsole, Windows Terminal, GNOME Terminal) Alt+2 switches the text rows to VT100 double size (ESC # 3/4: 2x, half the columns) and Ctrl+1 back (Alt+1 / Alt+2 work there too); saved as `bigtext`. Terminals without it (iTerm2, Alacritty, kitty, tmux) show each line twice: press Ctrl+1. Inside zeroterm, Alt+1 / Alt+2 belong to zeroterm and size the whole terminal. |
 | Esc | Clear the selection and the search highlight |
 
 Default run commands: `python3`, `bash`, `node`, `go run`, `lua`, `java`, gcc/g++ (or `make` when a Makefile is next to the file), `rustc`. HTML opens in zerobrowser.

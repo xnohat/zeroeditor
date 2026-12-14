@@ -207,6 +207,10 @@ int getkey_wait(int ms)
                     else if (f >= 0x40 && f <= 0x7E) break;
                 }
                 if (f == '~' && p[0] == 200) { read_paste(); return K_PASTE; }
+                if (f == '~' && p[0] == 27 && np >= 2 && p[2] > 32 && p[2] < 127) {
+                    int m = p[1] > 1 ? p[1] - 1 : 0;
+                    return (m & 4 ? KM_CTRL : 0) | (m & 2 ? KM_ALT : 0) | p[2];
+                }
                 int k = csi_key(p[0], p[1], f);
                 if (k < 0) continue;
                 return k;
@@ -230,7 +234,7 @@ int getkey_wait(int ms)
                     if (sscanf(o, "7770;zoom;%d;%d;%d;%d;%d", &z.n, &z.bc, &z.br, &z.cols, &z.rows) == 5) {
                         z.top = Z.top; z.bot = Z.bot;
                         Z = z;
-                        if (z.n != cfg.textsize) { cfg.textsize = z.n; cfg_save(); }
+                        if (z.n != cfg.textsize) { cfg.textsize = z.n; cfg_save(); set_msg(0, "Text size %d (%d columns)", z.n, z.bc); }
                         get_size();
                         return K_RESIZE;
                     }
@@ -383,7 +387,7 @@ static void cfg_save(void)
     fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n"
             "# keep open files and unsaved changes for the next start\nsession = %d\n"
             "# tabs + menu row at the top (F10 opens the menu either way)\ntopbar = %d\n"
-            "# text rows this many font sizes bigger than the menus (zeroterm, Alt+1 / Alt+2)\ntextsize = %d\n"
+            "# text rows this many font sizes bigger than the menus (zeroterm, Ctrl+1 / Ctrl+2)\ntextsize = %d\n"
             "# other terminals: double-size text rows (VT100 ESC # 3/4; xterm, Konsole, Windows Terminal, GNOME)\nbigtext = %d\n",
             cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar, cfg.textsize, cfg.bigtext);
     fclose(f);
@@ -1734,7 +1738,9 @@ static const char *keyhelp[] = {
     "zeroterm keeps Alt+Q S U F O V T N P Z K 1 2",
     "for itself, so the editor uses Ctrl keys.",
     "Alt+Z / Alt+K: Vietnamese input (vnimed).",
-    "Alt+1 / Alt+2: smaller / bigger text.",
+    "Ctrl+1 / Ctrl+2: smaller / bigger text",
+    "(menus stay small). Alt+1 / Alt+2 are",
+    "zeroterm's: they size the whole terminal.",
     "",
     "Find prompt: Up/Down prev/next match,",
     "Alt+C case sensitive, Alt+R regex.",
@@ -1863,8 +1869,8 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_RUN, "Run file", "F5" },
     { C_SETRUN, "Set run command...", "Shift+F5" },
     { C_SHELL, "Shell command / filter selection", "Alt+X" },
-    { C_FONTUP, "Bigger text", "Alt+2" },
-    { C_FONTDN, "Smaller text", "Alt+1" },
+    { C_FONTUP, "Bigger text", "Ctrl+2" },
+    { C_FONTDN, "Smaller text", "Ctrl+1" },
     { C_NUMS, "Toggle line numbers", "Alt+L" },
     { C_WRAP, "Toggle soft wrap", "Alt+W" },
     { C_AUTOIND, "Toggle auto-indent", "" },
@@ -2203,11 +2209,11 @@ static void run_cmd(int id)
             get_size();
             scr_invalidate();
             if (want && !dbl) set_msg(1, "Screen too small for double-size text");
-            else set_msg(0, want ? "Double size (lines shown twice? no support: Alt+1)" : "Normal size text");
+            else set_msg(0, want ? "Double size (lines shown twice? no support: Ctrl+1)" : "Normal size text");
             break;
         }
         if (!Z.on) { set_msg(1, "Text size needs zeroterm 0.1.12 or newer"); break; }
-        if (id == C_FONTDN && !Z.n) { set_msg(0, "Text is at the menu size (Alt+1 makes everything smaller)"); break; }
+        if (id == C_FONTDN && !Z.n) { set_msg(0, "Text is already the menu size"); break; }
         zoom_request(Z.n + (id == C_FONTUP ? 1 : -1));
         break;
     case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); zoom_request(cfg.textsize); scr_invalidate(); set_msg(0, "Menu/tabs rows %s (saved)", cfg.menubar ? "on" : "off"); break;
@@ -2283,8 +2289,8 @@ static void handle_key(int k)
     case KM_ALT | 'J': case KM_ALT | KM_SHIFT | 'j': run_cmd(C_TABR); return;
     case KM_ALT | 'H': case KM_ALT | KM_SHIFT | 'h': run_cmd(C_TABL); return;
     case KM_ALT | 'l': run_cmd(C_NUMS); return;
-    case KM_ALT | '2': case KM_ALT | '=': run_cmd(C_FONTUP); return;     /* zeroterm keeps these; other terminals send them */
-    case KM_ALT | '1': case KM_ALT | '-': run_cmd(C_FONTDN); return;
+    case KM_CTRL | '2': case KM_ALT | '2': case KM_ALT | '=': run_cmd(C_FONTUP); return;     /* zeroterm keeps these; other terminals send them */
+    case KM_CTRL | '1': case KM_ALT | '1': case KM_ALT | '-': run_cmd(C_FONTDN); return;
     case KM_ALT | K_LEFT: run_cmd(C_PREVB); return;
     case KM_ALT | KM_SHIFT | K_RIGHT: run_cmd(C_TABR); return;
     case KM_ALT | KM_SHIFT | K_LEFT: run_cmd(C_TABL); return;
