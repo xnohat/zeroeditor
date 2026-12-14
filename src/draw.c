@@ -121,7 +121,7 @@ int ui_y0, ui_x0;
 
 void ui_layout(void)
 {
-    ui_y0 = cfg.menubar ? (R >= 8 ? 2 : 1) : menu_active();   /* menu row, then the tabs row */
+    ui_y0 = cfg.menubar ? (C != CW ? Z.top : R >= 8 ? 2 : 1) : menu_active();   /* menu row, then the tabs row */
     ui_x0 = panel_shown() ? panel_w() + 1 : 0;
 }
 
@@ -420,6 +420,7 @@ static const char *short_name(Buf *b)
 
 static void draw_status(Abuf *a, int *pcx)
 {
+    int C = chrome_w(R - 1);
     Buf *b = CB;
     a->n = 0;
     if (P.active) {
@@ -536,7 +537,7 @@ void draw(void)
     draw_status(&st, &pcx);
     scr_row(R - 1, &st);
     if (panel_focused() || menu_active()) cy = -1;
-    if (P.active) { cy = R - 1; cx = pcx < C ? pcx : C - 1; }
+    if (P.active) { cy = R - 1; cx = pcx < chrome_w(R - 1) ? pcx : chrome_w(R - 1) - 1; }
     menu_overlay();
     scr_end(cy, cx);
 }

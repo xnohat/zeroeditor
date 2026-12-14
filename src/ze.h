@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.4.4"
+#define ZE_VERSION "0.5.0"
 
 /* ---- keys ---- */
 enum {
@@ -80,7 +80,12 @@ extern const int nlangs;
 /* globals (main.c) */
 extern Buf **B;
 extern int nb, cb, R, C;
-extern struct Cfg { int tabw, numbers, wrap, autoindent, session, menubar; } cfg;
+/* zeroterm text zoom: rows above Z.top and the last Z.bot rows keep the small font and are CW
+   cells wide; the rows between use a bigger font and are C cells wide */
+extern int CW;
+extern struct Zoom { int on, top, bot, n, bc, br, cols, rows; } Z;
+int chrome_w(int row);
+extern struct Cfg { int tabw, numbers, wrap, autoindent, session, menubar, textsize; } cfg;
 extern char msg[256]; extern int msg_err;
 #define CB (B[cb])
 

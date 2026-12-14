@@ -859,6 +859,7 @@ void md_view(Buf *b)
             scr_row(ui_y0 + r, &row);
         }
         st.n = 0;
+        int C = chrome_w(R - 1);
         ab_str(&st, "\033[0;1;38;5;16;48;5;114m PREVIEW \033[0;38;5;252;48;5;237m ");
         int sw = 10;
         char right[48];

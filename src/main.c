@@ -13,8 +13,9 @@
 #include <sys/wait.h>
 
 Buf **B;
-int nb, cb, R = 24, C = 80;
-struct Cfg cfg = { 4, 1, 2, 1, 1, 1 }; /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session, top bar */
+int nb, cb, R = 24, C = 80, CW = 80;
+struct Zoom Z;
+struct Cfg cfg = { 4, 1, 2, 1, 1, 1, 1 }; /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session, top bar, text size steps */
 char msg[256];
 int msg_err;
 volatile int g_hup;
@@ -25,7 +26,22 @@ int bracket_target(Buf *b, int *y, int *x);
 static struct termios orig;
 static int raw_on, have_orig;
 
+static void cfg_save(void);
 static void wr(const char *s) { if (write(1, s, strlen(s)) < 0) {} }
+
+/* ask zeroterm to draw the text rows cfg.textsize fonts bigger than the menu/tabs/status rows;
+   it answers with ESC ] 7770;zoom;N;COLS;ROWS;TERMCOLS;TERMROWS BEL (read in getkey) */
+static void zoom_request(int n)
+{
+    if (!getenv("ZEROTERM")) return;
+    char m[64];
+    Z.top = cfg.menubar ? 2 : 0;
+    Z.bot = 1;
+    snprintf(m, sizeof m, "\033]7770;zoom;%d;%d;%d\007", Z.top, Z.bot, n < 0 ? 0 : n);
+    wr(m);
+}
+
+int chrome_w(int row) { return C != CW && (row < Z.top || row >= R - Z.bot) ? CW : C; }
 
 void term_raw(void)
 {
@@ -39,6 +55,7 @@ void term_raw(void)
     t.c_cc[VTIME] = 0;
     tcsetattr(0, TCSADRAIN, &t);
     wr("\033[?1049h\033[?2004h\033[?7l\033[H\033[2J");
+    zoom_request(cfg.textsize);
     raw_on = 1;
     scr_invalidate();
 }
@@ -54,9 +71,11 @@ void term_restore(void)
 void get_size(void)
 {
     struct winsize ws;
-    if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) { C = ws.ws_col; R = ws.ws_row; }
+    if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) { CW = ws.ws_col; R = ws.ws_row; }
     if (R < 3) R = 3;
-    if (C < 16) C = 16;
+    if (CW < 16) CW = 16;
+    /* the zoom answer is for this exact size; after any other resize the plain grid is back */
+    C = Z.on && Z.cols == CW && Z.rows == R && Z.bc >= 16 ? Z.bc : CW;
 }
 
 static void on_sig(int s)
@@ -187,6 +206,27 @@ int getkey_wait(int ms)
                 if (k < 0) continue;
                 return k;
             }
+            if (d == ']') {     /* zeroterm's zoom answer (Alt+] typed by hand is never followed by 7770;) */
+                int e = rd(40);
+                if (e == '7') {
+                    char o[80];
+                    int n = 0;
+                    o[n++] = '7';
+                    while ((e = rd(100)) >= 0 && e != 7 && e != 27 && n < 79) o[n++] = e;
+                    o[n] = 0;
+                    struct Zoom z = { 1 };
+                    if (sscanf(o, "7770;zoom;%d;%d;%d;%d;%d", &z.n, &z.bc, &z.br, &z.cols, &z.rows) == 5) {
+                        z.top = Z.top; z.bot = Z.bot;
+                        Z = z;
+                        if (z.n != cfg.textsize) { cfg.textsize = z.n; cfg_save(); }
+                        get_size();
+                        return K_RESIZE;
+                    }
+                    continue;
+                }
+                if (e >= 0) ibp--;
+                return KM_ALT | ']';
+            }
             if (d == 27) return K_ESC;
             if (d < 32 && d != '\r' && d != 8) { ibp--; return K_ESC; }   /* Esc quickly followed by Ctrl+key */
             if (d == 127 || d == 8) return KM_ALT | K_BS;
@@ -316,6 +356,7 @@ static void cfg_load(void)
         else if (sscanf(l, " autoindent = %d", &n) == 1) cfg.autoindent = !!n;
         else if (sscanf(l, " session = %d", &n) == 1) cfg.session = !!n;
         else if (sscanf(l, " topbar = %d", &n) == 1) cfg.menubar = !!n;
+        else if (sscanf(l, " textsize = %d", &n) == 1 && n >= 0 && n < 8) cfg.textsize = n;
         else if (sscanf(l, " wrap = %199s", v) == 1) cfg.wrap = !strcmp(v, "on") ? 1 : !strcmp(v, "off") ? 0 : 2;
     }
     fclose(f);
@@ -328,8 +369,9 @@ static void cfg_save(void)
     if (!f) return;
     fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n"
             "# keep open files and unsaved changes for the next start\nsession = %d\n"
-            "# tabs + menu row at the top (F10 opens the menu either way)\ntopbar = %d\n",
-            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar);
+            "# tabs + menu row at the top (F10 opens the menu either way)\ntopbar = %d\n"
+            "# text rows this many font sizes bigger than the menus (zeroterm, Alt+1 / Alt+2)\ntextsize = %d\n",
+            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar, cfg.textsize);
     fclose(f);
 }
 
@@ -1901,6 +1943,7 @@ static int tab_w(int i)
 /* row 0: key label + menu titles; the tab keys on the right while there is room */
 void menubar_row(Abuf *a)
 {
+    int C = chrome_w(0);
     /* key label first, so it is plain which key opens the menu (no mouse on the CardputerZero) */
     ab_str(a, m_on ? "\033[0;1;38;5;16;48;5;214mF10" : "\033[0;1;38;5;16;48;5;250mF10");
     int w = 3;
@@ -1930,7 +1973,7 @@ static int t_first;
 
 void tabs_row(Abuf *a)
 {
-    int w = 0;
+    int w = 0, C = chrome_w(1);
     if (t_first > cb) t_first = cb;
     if (t_first >= nb) t_first = 0;
     for (;;) {                       /* scroll right until the current tab fits */
@@ -1977,9 +2020,10 @@ void menu_overlay(void)
     }
     int w = 1 + nw + (kw ? 2 + kw : 0) + 1;
     if (w > C) w = C;
-    int x = menu_x(m_menu);
+    int x = menu_x(m_menu) * C / CW;       /* menu titles are in the small font, the list in the big one */
     if (x + w > C) x = C - w;
-    int H = R - 2;
+    int y0 = Z.top > 1 && C != CW ? Z.top : 1;
+    int H = R - 1 - y0;
     if (m_sel < m_top) m_top = m_sel;
     if (m_sel >= m_top + H) m_top = m_sel - H + 1;
     static Abuf a;
@@ -1997,12 +2041,12 @@ void menu_overlay(void)
             u += ab_trunc(&a, keys, kk);
         }
         for (; u < w; u++) ab_add(&a, " ", 1);
-        scr_put(1 + r, x, &a);
+        scr_put(y0 + r, x, &a);
     }
     if (m_top + H < n) {          /* more below */
         a.n = 0;
         ab_str(&a, "\033[0;1;38;5;214;48;5;238mv");
-        scr_put(H, x, &a);
+        scr_put(y0 + H - 1, x, &a);
     }
 }
 
@@ -2136,10 +2180,12 @@ static void run_cmd(int id)
     case C_PALETTE: c_palette(); break;
     case C_PANEL: panel_toggle(); break;
     case C_MDVIEW: md_view(b); break;
-    case C_FONTUP: case C_FONTDN:      /* zeroterm (0.1.11+) changes its font on this; Alt+1/2 work in any version */
-        if (write(1, id == C_FONTUP ? "\033]7770;font;+\007" : "\033]7770;font;-\007", 14) < 0) {}
+    case C_FONTUP: case C_FONTDN:
+        if (!Z.on) { set_msg(1, "Text size needs zeroterm 0.1.12 or newer"); break; }
+        if (id == C_FONTDN && !Z.n) { set_msg(0, "Text is at the menu size (Alt+1 makes everything smaller)"); break; }
+        zoom_request(Z.n + (id == C_FONTUP ? 1 : -1));
         break;
-    case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); scr_invalidate(); set_msg(0, "Menu/tabs rows %s (saved)", cfg.menubar ? "on" : "off"); break;
+    case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); zoom_request(cfg.textsize); scr_invalidate(); set_msg(0, "Menu/tabs rows %s (saved)", cfg.menubar ? "on" : "off"); break;
     }
 }
 

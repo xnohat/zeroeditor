@@ -194,7 +194,8 @@ int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, c
         }
         if (sel >= nv) sel = nv - 1;
         if (sel < 0) sel = 0;
-        int H = R - 2;
+        int y0 = Z.top > 1 && C != CW ? Z.top : 1;     /* zoomed: the list starts on the first big row */
+        int H = R - 1 - y0;
         if (H < 1) H = 1;
         if (sel < top) top = sel;
         if (sel >= top + H) top = sel - H + 1;
@@ -204,6 +205,7 @@ int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, c
         scr_begin();
         a.n = 0;
         ab_str(&a, "\033[0;1;38;5;214m");
+        int C0 = C, C = chrome_w(0);
         int w = ab_trunc(&a, title, C);
         int fcx = w;
         if (!(flags & (PK_NOFILTER | PK_VIEW))) {
@@ -221,6 +223,8 @@ int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, c
             ab_trunc(&a, t, C - w);
         }
         scr_row(0, &a);
+        C = C0;
+        for (int r = 1; r < y0; r++) { a.n = 0; scr_row(r, &a); }
         for (int r = 0; r < H; r++) {
             a.n = 0;
             int i = top + r;
@@ -240,14 +244,16 @@ int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, c
                 ab_str(&a, "\033[0;38;5;244m");
                 ab_trunc(&a, (flags & PK_NEW) && flen ? "(no match - Enter creates it)" : "(nothing)", C);
             }
-            scr_row(1 + r, &a);
+            scr_row(y0 + r, &a);
         }
         a.n = 0;
         ab_str(&a, "\033[0;38;5;250;48;5;237m");
+        C = chrome_w(R - 1);
         int hw = ab_trunc(&a, hints, C);
         for (; hw < C; hw++) ab_add(&a, " ", 1);
         scr_row(R - 1, &a);
         scr_end((flags & (PK_NOFILTER | PK_VIEW)) ? R - 1 : 0, (flags & (PK_NOFILTER | PK_VIEW)) ? C - 1 : fcx);
+        C = C0;
 
         int k = getkey();
         if (k == K_RESIZE) { get_size(); scr_invalidate(); continue; }
