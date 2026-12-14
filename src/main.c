@@ -1827,7 +1827,7 @@ static void c_keyhelp(void)
         "      Enter run, Esc close.",
         "      Orange letter = jump to that menu",
         "      (F File, E Edit, I Find, V View,",
-        "       R Run, H Help).",
+        "       R Run).",
         "No mouse or touch on CardputerZero.",
         "",
     };
@@ -1848,18 +1848,17 @@ static const struct { const char *title; int ids[24]; } menus[] = {
                 C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_TRIM, C_SORT, C_UPPER, C_LOWER, C_DATE } },
     { "Find", { C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET } },
     { "View", { C_BUFS, C_NEXTB, C_PREVB, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
-                C_AUTOIND, C_CRLF } },
+                C_AUTOIND, C_CRLF, C_KEYS, C_PALETTE, C_INFO } },
     { "Run", { C_RUN, C_SETRUN, C_SHELL } },
-    { "Help", { C_KEYS, C_PALETTE, C_INFO } },
 };
 #define NMENUS (int)(sizeof menus / sizeof menus[0])
-static const char menu_hot[] = { 0, 0, 1, 0, 0, 0 };      /* letter index of each menu's key: Find = i */
+static const char menu_hot[] = { 0, 0, 1, 0, 0 };      /* letter index of each menu's key: Find = i */
 static int m_on, m_menu, m_sel, m_top;
 
 int menu_active(void) { return m_on; }
 
 static int menu_n(int m) { int n = 0; while (n < 24 && menus[m].ids[n]) n++; return n; }
-static int menu_x(int m) { int x = 0; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 1; return x; }
+static int menu_x(int m) { int x = 3; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 1; return x; }
 
 static int tab_w(int i)
 {
@@ -1872,6 +1871,9 @@ static int tab_w(int i)
 void menubar_row(Abuf *a)
 {
     int w = 0, menus_on = m_on || C >= 45;
+    /* key label first, so it is plain which key opens the menu (no mouse on the CardputerZero) */
+    ab_str(a, m_on ? "\033[0;1;38;5;16;48;5;214mF10" : "\033[0;1;38;5;16;48;5;250mF10");
+    w = 3;
     if (menus_on) {
         for (int i = 0; i < NMENUS && w < C; i++) {
             int hl = m_on && i == m_menu;
@@ -1888,8 +1890,8 @@ void menubar_row(Abuf *a)
         }
         if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
     } else {
-        ab_str(a, "\033[0;1;38;5;214;48;5;238m\xe2\x89\xa1");
-        w = 1;
+        ab_str(a, "\033[0;38;5;252;48;5;238m menu ");
+        w += 6;
     }
     if (m_on && C < 45) { ab_str(a, "\033[0;48;5;238m"); while (w < C) { ab_add(a, " ", 1); w++; } return; }
     /* tabs, scrolled to keep the current one visible */

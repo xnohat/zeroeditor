@@ -6,7 +6,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 - Syntax highlighting for C/C++, Python, JavaScript/TypeScript, Shell, Go, Rust, Java/Kotlin, Lua, CSS, JSON, Makefile, Markdown, Diff, config files (INI/TOML/YAML/systemd/.desktop) and HTML/XML.
 - Soft wrap (on by default for Markdown and plain text), line numbers, matching-bracket highlight.
 - Undo/redo (one word at a time), find with live highlighting (plain, case or regex), replace with `\1` groups, go to line.
-- Menu bar always on the top row (File, Edit, Find, View, Run, Help; F10 or Alt+E opens it), with the open files as tabs next to it (current one highlighted, `*` = unsaved).
+- Menu bar always on the top row, labelled with its key: `F10 File Edit Find View Run` (F10 or Alt+E opens it), with the open files as tabs next to it (current one highlighted, `*` = unsaved).
 - Files panel on the left (Ctrl+B): browse folders, open files, create new files, while you edit.
 - Markdown preview (F4): headings, bold/italic/strike, inline code, links, nested and task lists, quotes and GitHub alerts, fenced code with syntax colours, GFM tables (aligned, cells wrap to fit), rules, HTML entities.
 - A file browser and a command palette that doubles as help.
@@ -22,7 +22,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.3.2_arm64.deb
+sudo apt install ./zeroeditor_0.3.3_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -56,7 +56,7 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Key | Action |
 |---|---|
 | **Ctrl+P** | Command palette: every command with its key. Type to filter. |
-| **F10** (Fn+0) / Alt+E | Open the menu bar (no mouse on the CardputerZero). ←/→ menus, ↑/↓ items, Enter runs, Esc closes. While it is open the orange letter jumps to a menu: F File, E Edit, I Find, V View, R Run, H Help. |
+| **F10** (Fn+0) / Alt+E | Open the menu bar (no mouse on the CardputerZero). ←/→ menus, ↑/↓ items, Enter runs, Esc closes. While it is open the orange letter jumps to a menu: F File, E Edit, I Find, V View, R Run. |
 | **F1** | Help: every command with its key, then the CardputerZero key tips |
 | **Ctrl+B** | Files panel: show it, focus it, hide it. In the panel: Enter/→ open, ←/Bksp up, type to jump, Ctrl+N new file in that folder, Alt+H dotfiles, Esc/Tab back to the text. |
 | **F4** | Markdown preview. ↑/↓, PgUp/PgDn (Space/b), Home/End to scroll; Ctrl+B panel; Esc/F4 back to editing at the same place. |
@@ -127,7 +127,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
 - Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
 - Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
-- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (File, Edit, Find, View, Run, Help — bấm F10 để mở) kèm tab các file.
+- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (`F10 File Edit Find View Run` — bấm F10 tức Fn+0 để mở) kèm tab các file.
 - Ctrl+B: panel file bên trái, bật/tắt tuỳ ý, tạo file mới ngay trong thư mục (Ctrl+N trong panel).
 - F4: xem Markdown đã render (heading, in đậm/nghiêng, list, task, quote, code có màu, bảng).
 - Tự lưu toàn bộ phiên: tab, file chưa lưu, undo, con trỏ; tắt máy mở lại vẫn còn nguyên.
@@ -136,7 +136,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.3.2_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.3.3_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 
