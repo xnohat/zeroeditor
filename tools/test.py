@@ -587,7 +587,7 @@ def tabs_and_menu():
     a = mk("ta.txt", "aaa\n"); b = mk("tb.txt", "bbb\n")
     t = z.ZE([a, b], env=UENV, cwd=D)
     top = t.lines()[0]
-    check("menu titles always visible", top.startswith("F10 File Edit Find View Run"), top)
+    check("menu titles always visible", top.startswith("F10 File Edit Find Tabs View Run"), top)
     check("tabs row lists both files", "ta.txt" in top and "tb.txt" in top, top)
     t.type("x")
     check("dirty tab marked", "tb.txt*" in t.lines()[0], t.lines()[0])
@@ -596,7 +596,9 @@ def tabs_and_menu():
     check("File menu has New file", any("New file" in l and "Ctrl+N" in l for l in t.lines()), t.text())
     t.send(z.RIGHT); t.send(z.RIGHT)
     check("Right moves to Find menu", any("Go to line" in l for l in t.lines()), t.text())
-    t.send(z.LEFT); t.send(z.LEFT); t.send(z.DOWN); t.send("\r")             # File > Open file...
+    t.send("t")
+    check("Tabs menu lists tab commands", any("Next tab" in l for l in t.lines()) and any("Close other tabs" in l for l in t.lines()), t.text())
+    t.send("f"); t.send(z.DOWN); t.send("\r")                              # File > Open file...
     check("menu runs the command (open browser)", "Bksp up" in t.status(), t.status())
     t.send(z.ESC); t.send(z.ESC)
     t.send(F10); t.send(z.ESC)

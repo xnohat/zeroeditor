@@ -1746,7 +1746,7 @@ enum {
     C_UNDO, C_REDO, C_COPY, C_CUT, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP, C_LDOWN,
     C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET,
     C_RUN, C_SETRUN, C_SHELL, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE, C_CRLF, C_TRIM, C_SORT,
-    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND, C_MENU, C_PALETTE, C_PANEL, C_MDVIEW, C_TOPBAR,
+    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND, C_MENU, C_PALETTE, C_PANEL, C_MDVIEW, C_TOPBAR, C_NEWTAB, C_CLOSEOTH, C_TABL, C_TABR,
 };
 
 static const struct { int id; const char *name, *keys; } cmds[] = {
@@ -1760,11 +1760,15 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_SAVEAS, "Save as...", "Alt+A" },
     { C_OPEN, "Open file...", "Ctrl+O" },
     { C_NEW, "New file", "Ctrl+N" },
-    { C_CLOSE, "Close file", "Ctrl+W" },
+    { C_CLOSE, "Close tab", "Ctrl+W" },
     { C_QUIT, "Quit", "Ctrl+Q" },
-    { C_BUFS, "Switch file...", "Ctrl+E" },
-    { C_NEXTB, "Next file", "Alt+." },
-    { C_PREVB, "Previous file", "Alt+," },
+    { C_NEWTAB, "New tab", "Ctrl+N" },
+    { C_BUFS, "Switch tab (list)...", "Ctrl+E" },
+    { C_NEXTB, "Next tab", "Alt+." },
+    { C_PREVB, "Previous tab", "Alt+," },
+    { C_TABL, "Move tab left", "" },
+    { C_TABR, "Move tab right", "" },
+    { C_CLOSEOTH, "Close other tabs", "" },
     { C_SAVEALL, "Save all", "" },
     { C_RELOAD, "Reload from disk", "" },
     { C_UNDO, "Undo", "Ctrl+Z" },
@@ -1826,8 +1830,8 @@ static void c_keyhelp(void)
         "      Fn+F / Fn+X  up / down",
         "      Enter run, Esc close.",
         "      Orange letter = jump to that menu",
-        "      (F File, E Edit, I Find, V View,",
-        "       R Run).",
+        "      (F File, E Edit, I Find, T Tabs,",
+        "       V View, R Run).",
         "No mouse or touch on CardputerZero.",
         "",
     };
@@ -1847,12 +1851,13 @@ static const struct { const char *title; int ids[24]; } menus[] = {
     { "Edit", { C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP,
                 C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_TRIM, C_SORT, C_UPPER, C_LOWER, C_DATE } },
     { "Find", { C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET } },
-    { "View", { C_BUFS, C_NEXTB, C_PREVB, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
+    { "Tabs", { C_NEWTAB, C_NEXTB, C_PREVB, C_BUFS, C_TABL, C_TABR, C_CLOSE, C_CLOSEOTH } },
+    { "View", { C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
                 C_AUTOIND, C_CRLF, C_KEYS, C_PALETTE, C_INFO } },
     { "Run", { C_RUN, C_SETRUN, C_SHELL } },
 };
 #define NMENUS (int)(sizeof menus / sizeof menus[0])
-static const char menu_hot[] = { 0, 0, 1, 0, 0 };      /* letter index of each menu's key: Find = i */
+static const char menu_hot[] = { 0, 0, 1, 0, 0, 0 };   /* letter index of each menu's key: Find = i */
 static int m_on, m_menu, m_sel, m_top;
 
 int menu_active(void) { return m_on; }
@@ -2022,6 +2027,24 @@ static void run_cmd(int id)
     case C_BUFS: c_buflist(); break;
     case C_NEXTB: if (nb > 1) cb = (cb + 1) % nb; else set_msg(0, "Only one file open"); break;
     case C_PREVB: if (nb > 1) cb = (cb + nb - 1) % nb; else set_msg(0, "Only one file open"); break;
+    case C_NEWTAB: run_cmd(C_NEW); break;
+    case C_TABL: case C_TABR: {
+        int j = id == C_TABL ? cb - 1 : cb + 1;
+        if (j < 0 || j >= nb) break;
+        Buf *t = B[cb]; B[cb] = B[j]; B[j] = t; cb = j;
+        break;
+    }
+    case C_CLOSEOTH: {
+        int k = 0;
+        for (int i = nb - 1; i >= 0; i--) {
+            if (i == cb) continue;
+            if (!confirm_close(i)) break;
+            close_buf(i);
+            k++;
+        }
+        set_msg(0, "Closed %d tab%s", k, k == 1 ? "" : "s");
+        break;
+    }
     case C_RELOAD: c_reload(b); break;
     case C_UNDO: if (!buf_undo(b)) set_msg(0, "Nothing to undo"); b->sel = 0; break;
     case C_REDO: if (!buf_redo(b)) set_msg(0, "Nothing to redo"); b->sel = 0; break;
