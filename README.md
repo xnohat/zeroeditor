@@ -6,7 +6,9 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 - Syntax highlighting for C/C++, Python, JavaScript/TypeScript, Shell, Go, Rust, Java/Kotlin, Lua, CSS, JSON, Makefile, Markdown, Diff, config files (INI/TOML/YAML/systemd/.desktop) and HTML/XML.
 - Soft wrap (on by default for Markdown and plain text), line numbers, matching-bracket highlight.
 - Undo/redo (one word at a time), find with live highlighting (plain, case or regex), replace with `\1` groups, go to line.
-- Menu bar always on the top row, labelled with its key: `F10 File Edit Find Tabs View Run` (F10 or Alt+E opens it), with the open files as tabs next to it (current one highlighted, `*` = unsaved).
+- Menu bar always on the top row, labelled with its key: `F10 File Edit Find Tabs View Run` (F10 or Alt+E opens it).
+- Tabs row under it: the open files (current one highlighted, `*` = unsaved). With more tabs than fit it scrolls to keep the current one in view; `<3` / `2>` count the tabs hidden on each side. The Tabs menu lists every tab to jump to.
+- Light on RAM with many tabs: a tab that is not on screen is packed into one block (about the file's size, instead of ~2.5x as separate lines) and unpacked when you switch back. 20 tabs of an 80 KB file: 2.0 MB heap instead of 4.0 MB.
 - Files panel on the left (Ctrl+B): browse folders, open files, create new files, while you edit.
 - Markdown preview (F4): headings, bold/italic/strike, inline code, links, nested and task lists, quotes and GitHub alerts, fenced code with syntax colours, GFM tables (aligned, cells wrap to fit), rules, HTML entities.
 - A file browser and a command palette that doubles as help.
@@ -22,7 +24,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.3.4_arm64.deb
+sudo apt install ./zeroeditor_0.4.0_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -63,7 +65,8 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Ctrl+S / Alt+A | Save / Save as |
 | Ctrl+O / Ctrl+N | Open (file browser) / New file |
 | Ctrl+W / Ctrl+Q | Close tab (asks before discarding changes) / Quit (keeps everything for next time) |
-| Ctrl+E, Alt+, / Alt+. | List of open tabs, previous / next tab. The Tabs menu also moves tabs and closes the others. |
+| Ctrl+E, Alt+, / Alt+. | List of open tabs, previous / next tab (Alt+←/→ too). |
+| Alt+Shift+← / → | Move the tab left / right. The Tabs menu (F10, T) also lists every open tab and closes the others. |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / Cut / Paste. With no selection they act on the whole line. |
 | **Ctrl+Space** or Alt+M | Start a selection, then move with the arrows. Esc ends it. |
@@ -99,7 +102,7 @@ numbers = 1
 autoindent = 1
 wrap = auto      # auto (Markdown/text), on, off
 session = 1      # keep tabs and unsaved edits for the next start
-topbar = 1       # tabs/menu row at the top (F10 works either way)
+topbar = 1       # menu row + tabs row at the top (F10 works either way)
 ```
 
 Indentation (tabs or spaces, and its width) is detected from each file. Cursor positions are kept in `~/.local/state/zeroeditor/positions`.
@@ -127,7 +130,8 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
 - Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
 - Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
-- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (`F10 File Edit Find Tabs View Run` — bấm F10 tức Fn+0 để mở) kèm tab các file.
+- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (`F10 File Edit Find Tabs View Run` — bấm F10 tức Fn+0 để mở), dòng dưới là danh sách tab, cuộn được khi nhiều tab (`<3` / `2>` = số tab bị khuất). Alt+, / Alt+. chuyển tab, Alt+Shift+←/→ dời tab, F10 rồi T ra đủ danh sách tab.
+- Tab không hiển thị được nén lại thành một khối, tốn RAM xấp xỉ kích thước file.
 - Ctrl+B: panel file bên trái, bật/tắt tuỳ ý, tạo file mới ngay trong thư mục (Ctrl+N trong panel).
 - F4: xem Markdown đã render (heading, in đậm/nghiêng, list, task, quote, code có màu, bảng).
 - Tự lưu toàn bộ phiên: tab, file chưa lưu, undo, con trỏ; tắt máy mở lại vẫn còn nguyên.
@@ -136,7 +140,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.3.4_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.4.0_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 

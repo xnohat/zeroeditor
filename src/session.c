@@ -137,7 +137,7 @@ static int load_undo(Buf *b, unsigned g)
 }
 
 /* ---- write ---- */
-static int keep(Buf *b) { return b->path || b->n > 1 || b->ln[0].len; }      /* empty untitled tabs are dropped */
+static int keep(Buf *b) { return b->path || b->n > 1 || (b->pack ? b->packn : (size_t)b->ln[0].len); }      /* empty untitled tabs are dropped */
 static int need_txt(Buf *b) { return buf_dirty(b) || !b->path; }
 
 static void ab_line(Abuf *a, const char *key, const char *v)
@@ -175,6 +175,7 @@ void session_write(void)
         if (!need_txt(b)) b->txt_gen = 0;
         else if (!b->txt_gen || b->txt_ver != b->ver) {
             int n;
+            buf_wake(b);
             char *t = buf_text(b, 0, 0, b->n - 1, b->ln[b->n - 1].len, &n);
             fpath(p, sizeof p, ++gen, "txt");
             b->txt_gen = put_file(p, t, n) ? 0 : gen;

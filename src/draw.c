@@ -121,7 +121,7 @@ int ui_y0, ui_x0;
 
 void ui_layout(void)
 {
-    ui_y0 = cfg.menubar || menu_active();
+    ui_y0 = cfg.menubar ? (R >= 8 ? 2 : 1) : menu_active();   /* menu row, then the tabs row */
     ui_x0 = panel_shown() ? panel_w() + 1 : 0;
 }
 
@@ -478,6 +478,7 @@ static void draw_status(Abuf *a, int *pcx)
 void draw(void)
 {
     Buf *b = CB;
+    buf_wake(b);
     ui_layout();
     int H = text_h(), gw = gutter_w(b), W = text_w(b);
     scroll_fix(b);
@@ -489,6 +490,7 @@ void draw(void)
     int y = b->top, sub = b->topsub;
     scr_begin();
     if (ui_y0) { row.n = 0; menubar_row(&row); scr_row(0, &row); }
+    if (ui_y0 > 1) { row.n = 0; tabs_row(&row); scr_row(1, &row); }
 #define LEAD(r) do { row.n = 0; if (ui_x0) panel_row(&row, r, H); } while (0)
     for (int r = 0; r < H;) {
         LEAD(r);

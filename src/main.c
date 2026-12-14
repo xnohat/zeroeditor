@@ -1,5 +1,6 @@
 /* zeroeditor: terminal, keys, commands */
 #include "ze.h"
+#include <malloc.h>
 #include <termios.h>
 #include <signal.h>
 #include <poll.h>
@@ -382,6 +383,7 @@ static void pos_save(void)
 /* ---- helpers ---- */
 void clampc(Buf *b)
 {
+    buf_wake(b);
     if (b->cy >= b->n) b->cy = b->n - 1;
     if (b->cy < 0) b->cy = 0;
     if (b->cx > b->ln[b->cy].len) b->cx = b->ln[b->cy].len;
@@ -467,6 +469,7 @@ void buf_setup(Buf *b)
 
 int add_buf(Buf *b)
 {
+    for (int i = 0; i < nb; i++) buf_sleep(B[i]);     /* pack the others first: their freed lines get reused */
     B = xrealloc(B, (nb + 1) * sizeof(Buf *));
     B[nb] = b;
     return nb++;
@@ -512,7 +515,7 @@ int open_file(const char *path, int line, int col)
             if (!strcmp(pos[i].path, ap)) { b->cy = pos[i].y; b->cx = pos[i].x; break; }
     clampc(b);
     /* replace an untouched empty untitled buffer */
-    if (nb && !CB->path && !buf_dirty(CB) && CB->n == 1 && !CB->ln[0].len) {
+    if (nb && !CB->path && !buf_dirty(CB) && CB->n == 1 && (CB->pack ? !CB->packn : !CB->ln[0].len)) {
         buf_free(CB);
         B[cb] = b;
     } else cb = add_buf(b);
@@ -1691,6 +1694,12 @@ static const char *keyhelp[] = {
     "back to the text.",
     "F4: Markdown preview (Esc to edit).",
     "",
+    "Tabs (row 2): Alt+, / Alt+. previous/next,",
+    "Alt+Left/Right too; Alt+Shift+Left/Right",
+    "move the tab; Ctrl+E list; F10 then T",
+    "lists every tab. <2 / 3> = tabs hidden.",
+    "Tabs not on screen are packed to save RAM.",
+    "",
     "Settings: ~/.config/zeroeditor/config",
 };
 
@@ -1766,8 +1775,8 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_BUFS, "Switch tab (list)...", "Ctrl+E" },
     { C_NEXTB, "Next tab", "Alt+." },
     { C_PREVB, "Previous tab", "Alt+," },
-    { C_TABL, "Move tab left", "" },
-    { C_TABR, "Move tab right", "" },
+    { C_TABL, "Move tab left", "Alt+Shift+Left" },
+    { C_TABR, "Move tab right", "Alt+Shift+Right" },
     { C_CLOSEOTH, "Close other tabs", "" },
     { C_SAVEALL, "Save all", "" },
     { C_RELOAD, "Reload from disk", "" },
@@ -1862,78 +1871,104 @@ static int m_on, m_menu, m_sel, m_top;
 
 int menu_active(void) { return m_on; }
 
-static int menu_n(int m) { int n = 0; while (n < 24 && menus[m].ids[n]) n++; return n; }
+#define TABS_MENU 3
+static int menu_nfix(int m) { int n = 0; while (n < 24 && menus[m].ids[n]) n++; return n; }
+/* the Tabs menu also lists every open tab, to jump straight to one */
+static int menu_n(int m) { return menu_nfix(m) + (m == TABS_MENU ? nb : 0); }
+
+static void menu_item(int m, int i, const char **name, const char **keys)
+{
+    int f = menu_nfix(m);
+    if (i < f) { int c = cmd_at(menus[m].ids[i]); *name = cmds[c].name; *keys = cmds[c].keys; return; }
+    static char nm[96];
+    i -= f;
+    snprintf(nm, sizeof nm, "%s %d  %s", i == cb ? ">" : " ", i + 1, bname(B[i]));
+    *name = nm;
+    *keys = buf_dirty(B[i]) ? "unsaved" : "";
+}
 static int menu_x(int m) { int x = 3; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 1; return x; }
 
 static int tab_w(int i)
 {
     int w = strwidth(bname(B[i]));
-    if (w > 14) w = 14;
+    if (w > 16) w = 16;
     return w + 2 + buf_dirty(B[i]);
 }
 
-/* row 0: the menu titles (always visible, like other TUI editors), then the tabs */
+/* row 0: key label + menu titles; the tab keys on the right while there is room */
 void menubar_row(Abuf *a)
 {
-    int w = 0, menus_on = m_on || C >= 45;
     /* key label first, so it is plain which key opens the menu (no mouse on the CardputerZero) */
     ab_str(a, m_on ? "\033[0;1;38;5;16;48;5;214mF10" : "\033[0;1;38;5;16;48;5;250mF10");
-    w = 3;
-    if (menus_on) {
-        for (int i = 0; i < NMENUS && w < C; i++) {
-            int hl = m_on && i == m_menu;
-            ab_str(a, hl ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
-            w++;
-            /* the orange letter is a key only while the menu is open, so only show it then */
-            const char *t = menus[i].title;
-            int h = menu_hot[i], len = strlen(t);
-            for (int j = 0; j < len && w < C; j++, w++) {
-                if (j == h && m_on && !hl) ab_str(a, "\033[1;4;38;5;214m");
-                ab_add(a, t + j, 1);
-                if (j == h && m_on && !hl) ab_str(a, "\033[22;24;38;5;252m");
-            }
+    int w = 3;
+    for (int i = 0; i < NMENUS && w < C; i++) {
+        int hl = m_on && i == m_menu;
+        ab_str(a, hl ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
+        w++;
+        /* the orange letter is a key only while the menu is open, so only show it then */
+        const char *t = menus[i].title;
+        int h = menu_hot[i], len = strlen(t);
+        for (int j = 0; j < len && w < C; j++, w++) {
+            if (j == h && m_on && !hl) ab_str(a, "\033[1;4;38;5;214m");
+            ab_add(a, t + j, 1);
+            if (j == h && m_on && !hl) ab_str(a, "\033[22;24;38;5;252m");
         }
-        if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
-    } else {
-        ab_str(a, "\033[0;38;5;252;48;5;238m menu ");
-        w += 6;
     }
-    if (m_on && C < 45) { ab_str(a, "\033[0;48;5;238m"); while (w < C) { ab_add(a, " ", 1); w++; } return; }
-    /* tabs, scrolled to keep the current one visible */
-    int x0 = w, avail = C - x0, first = 0;
-    for (;;) {
-        int t = 0;
-        for (int i = first; i <= cb; i++) t += tab_w(i);
-        if (t <= avail - (first ? 1 : 0) || first == cb) break;
-        first++;
+    if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
+    const char *hint = m_on ? "Enter run  Esc close" : "Alt+, Alt+. tabs";
+    int hw = strlen(hint);
+    ab_str(a, "\033[0;38;5;245;48;5;238m");
+    if (C - w >= hw + 2) { while (w < C - hw - 1) { ab_add(a, " ", 1); w++; } ab_str(a, hint); w += hw; }
+    while (w < C) { ab_add(a, " ", 1); w++; }
+}
+
+/* row 1: the open tabs, scrolled to keep the current one in view; "<2" / "3>" = tabs hidden on that side */
+static int t_first;
+
+void tabs_row(Abuf *a)
+{
+    int w = 0;
+    if (t_first > cb) t_first = cb;
+    if (t_first >= nb) t_first = 0;
+    for (;;) {                       /* scroll right until the current tab fits */
+        int t = t_first ? 3 : 0;
+        for (int i = t_first; i <= cb; i++) t += tab_w(i);
+        if (cb + 1 < nb) t += 3;
+        if (t <= C || t_first == cb) break;
+        t_first++;
     }
-    if (first && w < C) { ab_str(a, "\033[0;38;5;244;48;5;236m<"); w++; }
-    for (int i = first; i < nb && w < C; i++) {
-        int cur = i == cb, tw = tab_w(i);
-        int more = i + 1 < nb;
-        if (w + tw > C - (more ? 1 : 0) && i != cb) { ab_str(a, "\033[0;38;5;244;48;5;236m>"); w++; break; }
+    if (t_first) { ab_fmt(a, "\033[0;1;38;5;214;48;5;236m<%d ", t_first); w += 2 + snprintf(NULL, 0, "%d", t_first); }
+    int i;
+    for (i = t_first; i < nb && w < C; i++) {
+        int cur = i == cb, tw = tab_w(i), right = nb - i - 1;
+        int need = right ? 2 + snprintf(NULL, 0, "%d", right) : 0;
+        if (i != cb && w + tw > C - need) break;
         ab_str(a, cur ? "\033[0;1;38;5;255;48;5;24m " : "\033[0;38;5;248;48;5;236m ");
         w++;
         char nm[64];
         snprintf(nm, sizeof nm, "%s", bname(B[i]));
         int lim = C - w - buf_dirty(B[i]) - 1;
-        if (lim > 13) lim = 13;
+        if (lim > 15) lim = 15;
         if (strwidth(nm) > lim + 1 && lim > 0) { w += ab_trunc(a, nm, lim); ab_str(a, "~"); w++; }
         else w += ab_trunc(a, nm, C - w);
         if (buf_dirty(B[i]) && w < C) { ab_str(a, cur ? "\033[38;5;214m*" : "\033[38;5;172m*"); w++; }
         if (w < C) { ab_add(a, " ", 1); w++; }
     }
+    int right = nb - i;
     ab_str(a, "\033[0;48;5;236m");
-    while (w < C) { ab_add(a, " ", 1); w++; }
+    int rw = right ? 2 + snprintf(NULL, 0, "%d", right) : 0;
+    while (w < C - rw) { ab_add(a, " ", 1); w++; }
+    if (right && w + rw <= C) { ab_fmt(a, "\033[1;38;5;214m %d>", right); w += rw; }
 }
 
 void menu_overlay(void)
 {
     if (!m_on) return;
     int n = menu_n(m_menu), nw = 0, kw = 0;
+    const char *name, *keys;
     for (int i = 0; i < n; i++) {
-        int c = cmd_at(menus[m_menu].ids[i]);
-        int a = strwidth(cmds[c].name), b = strwidth(cmds[c].keys);
+        menu_item(m_menu, i, &name, &keys);
+        int a = strwidth(name), b = strwidth(keys);
         if (a > nw) nw = a;
         if (b > kw) kw = b;
     }
@@ -1946,16 +1981,17 @@ void menu_overlay(void)
     if (m_sel >= m_top + H) m_top = m_sel - H + 1;
     static Abuf a;
     for (int r = 0; r < H && m_top + r < n; r++) {
-        int i = m_top + r, c = cmd_at(menus[m_menu].ids[i]);
+        int i = m_top + r;
+        menu_item(m_menu, i, &name, &keys);
         a.n = 0;
-        int cur = i == m_sel;
-        ab_str(&a, cur ? "\033[0;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
-        int u = 1 + ab_trunc(&a, cmds[c].name, w - 2);
-        int kk = cmds[c].keys[0] ? strwidth(cmds[c].keys) : 0;
+        int cur = i == m_sel, tab = i >= menu_nfix(m_menu);
+        ab_str(&a, cur ? "\033[0;38;5;255;48;5;25m " : tab ? "\033[0;38;5;153;48;5;236m " : "\033[0;38;5;252;48;5;238m ");
+        int u = 1 + ab_trunc(&a, name, w - 2);
+        int kk = keys[0] ? strwidth(keys) : 0;
         if (kk && u + 2 + kk <= w - 1) {
             for (; u < w - 1 - kk; u++) ab_add(&a, " ", 1);
             ab_str(&a, cur ? "\033[38;5;153m" : "\033[38;5;245m");
-            u += ab_trunc(&a, cmds[c].keys, kk);
+            u += ab_trunc(&a, keys, kk);
         }
         for (; u < w; u++) ab_add(&a, " ", 1);
         scr_put(1 + r, x, &a);
@@ -1987,7 +2023,11 @@ static void menu_run(int which)
         else if (k == K_DOWN) m_sel = (m_sel + 1) % n;
         else if (k == K_PGUP || k == K_HOME) m_sel = 0;
         else if (k == K_PGDN || k == K_END) m_sel = n - 1;
-        else if (k == K_ENTER) { id = menus[m_menu].ids[m_sel]; break; }
+        else if (k == K_ENTER) {
+            if (m_sel < menu_nfix(m_menu)) id = menus[m_menu].ids[m_sel];
+            else cb = m_sel - menu_nfix(m_menu);
+            break;
+        }
         else if (k < 128 && isalpha(k)) {
             for (int i = 0; i < NMENUS; i++)
                 if (tolower(menus[i].title[(int)menu_hot[i]]) == tolower(k)) { m_menu = i; m_sel = m_top = 0; break; }
@@ -2161,6 +2201,10 @@ static void handle_key(int k)
     case CTRL('e'): run_cmd(C_BUFS); return;
     case KM_ALT | '.': case KM_ALT | '>': case KM_CTRL | K_PGDN: run_cmd(C_NEXTB); return;
     case KM_ALT | ',': case KM_ALT | '<': case KM_CTRL | K_PGUP: run_cmd(C_PREVB); return;
+    case KM_ALT | K_RIGHT: run_cmd(C_NEXTB); return;
+    case KM_ALT | K_LEFT: run_cmd(C_PREVB); return;
+    case KM_ALT | KM_SHIFT | K_RIGHT: run_cmd(C_TABR); return;
+    case KM_ALT | KM_SHIFT | K_LEFT: run_cmd(C_TABL); return;
     case CTRL('z'): run_cmd(C_UNDO); return;
     case CTRL('y'): run_cmd(C_REDO); return;
     case CTRL('c'): run_cmd(C_COPY); return;
@@ -2306,6 +2350,9 @@ int main(int argc, char **argv)
     int pending = sess_on;
     for (;;) {
         if (g_hup) emergency_save();
+        int slept = 0;
+        for (int i = 0; i < nb; i++) if (i != cb && !B[i]->pack) { buf_sleep(B[i]); slept = 1; }
+        if (slept) malloc_trim(0);     /* RAM: tabs not on screen pack up; give the freed pages back */
         draw();
         int k = pending ? getkey_wait(1000) : getkey();
         if (k == K_HUP) emergency_save();

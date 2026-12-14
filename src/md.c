@@ -850,6 +850,7 @@ void md_view(Buf *b)
         if (top < 0) top = 0;
         scr_begin();
         if (ui_y0) { row.n = 0; menubar_row(&row); scr_row(0, &row); }
+    if (ui_y0 > 1) { row.n = 0; tabs_row(&row); scr_row(1, &row); }
         for (int r = 0; r < H; r++) {
             row.n = 0;
             if (ui_x0) panel_row(&row, r, H);

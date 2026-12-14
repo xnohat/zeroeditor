@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.3.4"
+#define ZE_VERSION "0.4.0"
 
 /* ---- keys ---- */
 enum {
@@ -58,6 +58,7 @@ typedef struct Buf {
     char run[256];
     unsigned ver;                   /* bumped by every change to the text */
     unsigned txt_gen, txt_ver, undo_gen, undo_ver;   /* session snapshot files and the ver they hold */
+    char *pack; size_t packn;       /* tab not on screen: whole text in one block, ln == NULL (buf_sleep) */
 } Buf;
 
 /* highlight classes */
@@ -112,6 +113,8 @@ void buf_touch(Buf *b, int y);
 void buf_guess_indent(Buf *b);
 void buf_set_text(Buf *b, const char *s, size_t n);
 void buf_ids_seen(unsigned id, unsigned group);
+void buf_sleep(Buf *b);
+void buf_wake(Buf *b);
 
 /* syntax (syntax.c) */
 int lang_detect(const char *path, const char *first);
@@ -180,6 +183,7 @@ int panel_is_shown_cfg(void);
 /* menu (main.c) */
 int menu_active(void);
 void menubar_row(Abuf *a);
+void tabs_row(Abuf *a);
 void menu_overlay(void);
 
 /* session.c */

@@ -588,9 +588,9 @@ def tabs_and_menu():
     t = z.ZE([a, b], env=UENV, cwd=D)
     top = t.lines()[0]
     check("menu titles always visible", top.startswith("F10 File Edit Find Tabs View Run"), top)
-    check("tabs row lists both files", "ta.txt" in top and "tb.txt" in top, top)
+    check("tabs row under the menu lists both files", "ta.txt" in t.lines()[1] and "tb.txt" in t.lines()[1], t.lines()[1])
     t.type("x")
-    check("dirty tab marked", "tb.txt*" in t.lines()[0], t.lines()[0])
+    check("dirty tab marked", "tb.txt*" in t.lines()[1], t.lines()[1])
     t.send(F10)
     check("F10 shows the menu bar", "File" in t.lines()[0] and "Run" in t.lines()[0], t.lines()[0])
     check("File menu has New file", any("New file" in l and "Ctrl+N" in l for l in t.lines()), t.text())
@@ -602,8 +602,37 @@ def tabs_and_menu():
     check("menu runs the command (open browser)", "Bksp up" in t.status(), t.status())
     t.send(z.ESC); t.send(z.ESC)
     t.send(F10); t.send(z.ESC)
-    check("Esc closes the menu, tabs back", "ta.txt" in t.lines()[0], t.lines()[0])
+    check("Esc closes the menu, tabs back", "ta.txt" in t.lines()[1], t.lines()[1])
+    t.send(F10); t.send("t")
+    check("Tabs menu lists the open tabs", any("1  ta.txt" in l for l in t.lines()) and any("> 2  tb.txt" in l for l in t.lines()), t.text())
+    t.send(z.END); t.send(z.UP); t.send("\r")
+    check("Enter on a listed tab switches to it", "aaa" in t.text() and "ta.txt" in t.status(), t.status())
+    t.send(z.ESC + "[1;3C")
+    check("Alt+Right next tab", "tb.txt" in t.status(), t.status())
+    t.send(z.ESC + "[1;4D")
+    check("Alt+Shift+Left moves the tab", t.lines()[1].index("tb.txt") < t.lines()[1].index("ta.txt"), t.lines()[1])
     t.send(z.ctrl('z')); t.send(z.ctrl('q'), 0.3); t.close()
+
+
+@test
+def many_tabs_scroll_and_sleep():
+    ps = [mk("ui/m%02d.txt" % i, "line %d\r\nsecond %d\r\n" % (i, i)) for i in range(12)]
+    t = z.ZE(ps, env=UENV, cwd=D, cols=40)
+    row = t.lines()[1]
+    check("tabs row scrolled to the current (last) tab", "m11.txt" in row and row.lstrip().startswith("<"), row)
+    for _ in range(11): t.send(z.alt(','))
+    row = t.lines()[1]
+    check("back at the first tab, hidden count on the right", "m00.txt" in row and row.rstrip().endswith(">"), row)
+    t.type("X")
+    t.send(z.alt('.')); t.send(z.alt('.')); t.send(z.alt(',')); t.send(z.alt(','))
+    check("packed tab comes back intact", "Xline 0" in t.text() and "second 0" in t.text(), t.text())
+    t.send(z.alt('.'))
+    t.send(z.ctrl('s'))                     # save a tab that slept: CRLF kept
+    check("saved after sleep keeps CRLF", open(ps[1], newline="").read() == "line 1\r\nsecond 1\r\n", repr(open(ps[1], newline="").read()))
+    t.send(z.alt(','))
+    t.send(z.ctrl('z'))
+    check("undo works after the tab slept", "Xline 0" not in t.text() and "line 0" in t.text(), t.text())
+    t.send(z.ctrl('q'), 0.3); t.close()
 
 
 @test
@@ -625,7 +654,7 @@ def files_panel():
 @test
 def markdown_preview():
     p = mk("ui/proj/doc.md", "# Title\n\nSome **bold** and `code`.\n\n- a\n- [x] done\n\n| A | B |\n|---|--:|\n| 1 | 22 |\n\n> quote\n")
-    t = z.ZE([p], env=UENV, cwd=D)
+    t = z.ZE([p], env=UENV, cwd=D, rows=16)
     t.send(F4)
     txt = t.text()
     check("preview status", "PREVIEW" in t.status(), t.status())

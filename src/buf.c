@@ -195,7 +195,8 @@ static void us_free(UStack *u)
 
 void buf_free(Buf *b)
 {
-    for (int i = 0; i < b->n; i++) free(b->ln[i].s);
+    free(b->pack);
+    if (b->ln) for (int i = 0; i < b->n; i++) free(b->ln[i].s);
     free(b->ln);
     us_free(&b->un); free(b->un.v);
     us_free(&b->re); free(b->re.v);
@@ -246,6 +247,7 @@ static void raw_insert(Buf *b, int y, int x, const char *s, int n)
 
 char *buf_text(Buf *b, int y1, int x1, int y2, int x2, int *outn)
 {
+    buf_wake(b);
     int n;
     if (y1 == y2) n = x2 - x1;
     else {
@@ -309,6 +311,7 @@ void buf_begin(Buf *b, int kind)
 
 void buf_insert(Buf *b, int y, int x, const char *s, int n, int *ey, int *ex)
 {
+    buf_wake(b);
     int dy, dx;
     end_pos(y, x, s, n, &dy, &dx);
     if (ey) *ey = dy;
@@ -333,6 +336,7 @@ void buf_insert(Buf *b, int y, int x, const char *s, int n, int *ey, int *ex)
 
 char *buf_delete(Buf *b, int y1, int x1, int y2, int x2, int *outn)
 {
+    buf_wake(b);
     int n;
     char *t = raw_delete(b, y1, x1, y2, x2, &n);
     if (outn) *outn = n;
@@ -394,6 +398,7 @@ static int history_broken(Buf *b)
 
 int buf_undo(Buf *b)
 {
+    buf_wake(b);
     if (!b->un.n) return 0;
     unsigned g = b->un.v[b->un.n - 1].group;
     while (b->un.n && b->un.v[b->un.n - 1].group == g) {
@@ -416,6 +421,7 @@ int buf_undo(Buf *b)
 
 int buf_redo(Buf *b)
 {
+    buf_wake(b);
     if (!b->re.n) return 0;
     unsigned g = b->re.v[b->re.n - 1].group;
     while (b->re.n && b->re.v[b->re.n - 1].group == g) {
@@ -448,6 +454,7 @@ void buf_ids_seen(unsigned id, unsigned group)
 /* replace the whole text; lines are split on '\n' exactly (no CRLF or final-newline guessing) */
 void buf_set_text(Buf *b, const char *d, size_t n)
 {
+    buf_wake(b);
     int lines = 1;
     for (size_t i = 0; i < n; i++) lines += d[i] == '\n';
     for (int i = 0; i < b->n; i++) free(b->ln[i].s);
@@ -464,9 +471,54 @@ void buf_set_text(Buf *b, const char *d, size_t n)
     b->ver++;
 }
 
+/* A tab that is not on screen keeps its text as one block: about the file size, instead of
+   a malloc'd line each (header + rounding + the line array: ~2.5x the file). Undo stays as is. */
+void buf_sleep(Buf *b)
+{
+    if (b->pack || !b->ln) return;
+    size_t n = 0, o = 0;
+    for (int i = 0; i < b->n; i++) n += b->ln[i].len + 1;
+    char *p = malloc(n);
+    if (!p) return;
+    for (int i = 0; i < b->n; i++) {
+        memcpy(p + o, b->ln[i].s, b->ln[i].len);
+        o += b->ln[i].len;
+        p[o++] = '\n';
+        free(b->ln[i].s);
+    }
+    free(b->ln);
+    b->ln = NULL;
+    b->cap = 0;
+    b->pack = p;
+    b->packn = n - 1;
+    free(b->st);
+    b->st = NULL;
+    b->stcap = 0;
+    b->stvalid = 0;
+}
+
+void buf_wake(Buf *b)
+{
+    if (!b->pack) return;
+    char *d = b->pack;
+    size_t n = b->packn, p = 0;
+    int lines = b->n;
+    b->pack = NULL;
+    b->n = 0;
+    lines_open(b, 0, lines);
+    for (int i = 0; i < lines; i++) {
+        const char *e = p < n ? memchr(d + p, '\n', n - p) : NULL;
+        size_t len = e ? (size_t)(e - d) - p : n - p;
+        line_set(&b->ln[i], d + p, len);
+        p += len + 1;
+    }
+    free(d);
+}
+
 /* ---- files ---- */
 int buf_load(Buf *b, const char *path)
 {
+    buf_wake(b);
     int fd = open(path, O_RDONLY);
     if (fd < 0) return errno == ENOENT ? 1 : -1;
     struct stat st;
@@ -512,6 +564,7 @@ int buf_load(Buf *b, const char *path)
 
 int buf_write_fd(Buf *b, int fd)
 {
+    buf_wake(b);
     size_t cap = 1 << 16, n = 0;
     char *o = xrealloc(NULL, cap);
     for (int i = 0; i < b->n; i++) {
