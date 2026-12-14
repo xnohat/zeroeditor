@@ -1756,7 +1756,7 @@ enum {
     C_UNDO, C_REDO, C_COPY, C_CUT, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP, C_LDOWN,
     C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET,
     C_RUN, C_SETRUN, C_SHELL, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE, C_CRLF, C_TRIM, C_SORT,
-    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND, C_MENU, C_PALETTE, C_PANEL, C_MDVIEW, C_TOPBAR, C_NEWTAB, C_CLOSEOTH, C_TABL, C_TABR,
+    C_UPPER, C_LOWER, C_DATE, C_INFO, C_KEYS, C_AUTOIND, C_MENU, C_PALETTE, C_PANEL, C_MDVIEW, C_TOPBAR, C_NEWTAB, C_CLOSEOTH, C_TABL, C_TABR, C_FONTUP, C_FONTDN,
 };
 
 static const struct { int id; const char *name, *keys; } cmds[] = {
@@ -1807,6 +1807,8 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_RUN, "Run file", "F5" },
     { C_SETRUN, "Set run command...", "Shift+F5" },
     { C_SHELL, "Shell command / filter selection", "Alt+X" },
+    { C_FONTUP, "Bigger text", "Alt+2" },
+    { C_FONTDN, "Smaller text", "Alt+1" },
     { C_NUMS, "Toggle line numbers", "Alt+L" },
     { C_WRAP, "Toggle soft wrap", "Alt+W" },
     { C_AUTOIND, "Toggle auto-indent", "" },
@@ -1862,7 +1864,7 @@ static const struct { const char *title; int ids[24]; } menus[] = {
                 C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_TRIM, C_SORT, C_UPPER, C_LOWER, C_DATE } },
     { "Find", { C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET } },
     { "Tabs", { C_NEWTAB, C_NEXTB, C_PREVB, C_BUFS, C_TABL, C_TABR, C_CLOSE, C_CLOSEOTH } },
-    { "View", { C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
+    { "View", { C_FONTUP, C_FONTDN, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
                 C_AUTOIND, C_CRLF, C_KEYS, C_PALETTE, C_INFO } },
     { "Run", { C_RUN, C_SETRUN, C_SHELL } },
 };
@@ -2134,6 +2136,9 @@ static void run_cmd(int id)
     case C_PALETTE: c_palette(); break;
     case C_PANEL: panel_toggle(); break;
     case C_MDVIEW: md_view(b); break;
+    case C_FONTUP: case C_FONTDN:      /* zeroterm (0.1.11+) changes its font on this; Alt+1/2 work in any version */
+        if (write(1, id == C_FONTUP ? "\033]7770;font;+\007" : "\033]7770;font;-\007", 14) < 0) {}
+        break;
     case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); scr_invalidate(); set_msg(0, "Menu/tabs rows %s (saved)", cfg.menubar ? "on" : "off"); break;
     }
 }

@@ -14,7 +14,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#define ZE_VERSION "0.4.3"
+#define ZE_VERSION "0.4.4"
 
 /* ---- keys ---- */
 enum {
