@@ -1,7 +1,7 @@
 CC      ?= gcc
 CFLAGS  ?= -Os -Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections
 LDFLAGS ?= -Wl,--gc-sections
-VERSION = 0.5.0
+VERSION = 0.5.1
 APPDIR   = /usr/share/APPLaunch
 OBJ      = src/main.o src/buf.o src/syntax.o src/draw.o src/ui.o src/session.o src/panel.o src/md.o
 

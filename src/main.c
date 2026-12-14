@@ -13,7 +13,7 @@
 #include <sys/wait.h>
 
 Buf **B;
-int nb, cb, R = 24, C = 80, CW = 80;
+int nb, cb, R = 24, C = 80, CW = 80, PR = 24, dbl;
 struct Zoom Z;
 struct Cfg cfg = { 4, 1, 2, 1, 1, 1, 1 }; /* tab width, line numbers, wrap (0 off, 1 on, 2 auto), autoindent, session, top bar, text size steps */
 char msg[256];
@@ -31,9 +31,11 @@ static void wr(const char *s) { if (write(1, s, strlen(s)) < 0) {} }
 
 /* ask zeroterm to draw the text rows cfg.textsize fonts bigger than the menu/tabs/status rows;
    it answers with ESC ] 7770;zoom;N;COLS;ROWS;TERMCOLS;TERMROWS BEL (read in getkey) */
+int in_zeroterm(void) { const char *z = getenv("ZEROTERM"); return z && *z; }
+
 static void zoom_request(int n)
 {
-    if (!getenv("ZEROTERM")) return;
+    if (!in_zeroterm()) return;
     char m[64];
     Z.top = cfg.menubar ? 2 : 0;
     Z.bot = 1;
@@ -74,6 +76,16 @@ void get_size(void)
     if (ioctl(1, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0 && ws.ws_row > 0) { CW = ws.ws_col; R = ws.ws_row; }
     if (R < 3) R = 3;
     if (CW < 16) CW = 16;
+    PR = R;
+    /* other terminals: VT100 double-width/height lines (ESC # 3 / # 4) for the text rows */
+    dbl = cfg.bigtext && !in_zeroterm() && CW >= 40 && R >= (cfg.menubar ? 9 : 7);
+    if (dbl) {
+        Z.top = cfg.menubar ? 2 : 0;
+        Z.bot = 1;
+        C = CW / 2;
+        R = Z.top + (PR - Z.top - Z.bot) / 2 + Z.bot;
+        return;
+    }
     /* the zoom answer is for this exact size; after any other resize the plain grid is back */
     C = Z.on && Z.cols == CW && Z.rows == R && Z.bc >= 16 ? Z.bc : CW;
 }
@@ -357,6 +369,7 @@ static void cfg_load(void)
         else if (sscanf(l, " session = %d", &n) == 1) cfg.session = !!n;
         else if (sscanf(l, " topbar = %d", &n) == 1) cfg.menubar = !!n;
         else if (sscanf(l, " textsize = %d", &n) == 1 && n >= 0 && n < 8) cfg.textsize = n;
+        else if (sscanf(l, " bigtext = %d", &n) == 1) cfg.bigtext = !!n;
         else if (sscanf(l, " wrap = %199s", v) == 1) cfg.wrap = !strcmp(v, "on") ? 1 : !strcmp(v, "off") ? 0 : 2;
     }
     fclose(f);
@@ -370,8 +383,9 @@ static void cfg_save(void)
     fprintf(f, "# zeroeditor settings\ntabwidth = %d\nnumbers = %d\nautoindent = %d\nwrap = %s\n"
             "# keep open files and unsaved changes for the next start\nsession = %d\n"
             "# tabs + menu row at the top (F10 opens the menu either way)\ntopbar = %d\n"
-            "# text rows this many font sizes bigger than the menus (zeroterm, Alt+1 / Alt+2)\ntextsize = %d\n",
-            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar, cfg.textsize);
+            "# text rows this many font sizes bigger than the menus (zeroterm, Alt+1 / Alt+2)\ntextsize = %d\n"
+            "# other terminals: double-size text rows (VT100 ESC # 3/4; xterm, Konsole, Windows Terminal, GNOME)\nbigtext = %d\n",
+            cfg.tabw, cfg.numbers, cfg.autoindent, cfg.wrap == 1 ? "on" : cfg.wrap == 0 ? "off" : "auto", cfg.session, cfg.menubar, cfg.textsize, cfg.bigtext);
     fclose(f);
 }
 
@@ -2181,6 +2195,17 @@ static void run_cmd(int id)
     case C_PANEL: panel_toggle(); break;
     case C_MDVIEW: md_view(b); break;
     case C_FONTUP: case C_FONTDN:
+        if (!in_zeroterm()) {     /* other terminals: plain or VT100 double size */
+            int want = id == C_FONTUP;
+            if (cfg.bigtext == want) { set_msg(0, want ? "Text is double size (the most outside zeroterm)" : "Text is normal size (your terminal's font: Ctrl -)"); break; }
+            cfg.bigtext = want;
+            cfg_save();
+            get_size();
+            scr_invalidate();
+            if (want && !dbl) set_msg(1, "Screen too small for double-size text");
+            else set_msg(0, want ? "Double size (lines shown twice? no support: Alt+1)" : "Normal size text");
+            break;
+        }
         if (!Z.on) { set_msg(1, "Text size needs zeroterm 0.1.12 or newer"); break; }
         if (id == C_FONTDN && !Z.n) { set_msg(0, "Text is at the menu size (Alt+1 makes everything smaller)"); break; }
         zoom_request(Z.n + (id == C_FONTUP ? 1 : -1));
@@ -2258,6 +2283,8 @@ static void handle_key(int k)
     case KM_ALT | 'J': case KM_ALT | KM_SHIFT | 'j': run_cmd(C_TABR); return;
     case KM_ALT | 'H': case KM_ALT | KM_SHIFT | 'h': run_cmd(C_TABL); return;
     case KM_ALT | 'l': run_cmd(C_NUMS); return;
+    case KM_ALT | '2': case KM_ALT | '=': run_cmd(C_FONTUP); return;     /* zeroterm keeps these; other terminals send them */
+    case KM_ALT | '1': case KM_ALT | '-': run_cmd(C_FONTDN); return;
     case KM_ALT | K_LEFT: run_cmd(C_PREVB); return;
     case KM_ALT | KM_SHIFT | K_RIGHT: run_cmd(C_TABR); return;
     case KM_ALT | KM_SHIFT | K_LEFT: run_cmd(C_TABL); return;

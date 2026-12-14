@@ -677,5 +677,24 @@ def launcher_start_folder():
     t.send(z.ESC); t.send(z.ctrl('z')); t.send(z.ctrl('q'), 0.3); t.close()
 
 
+@test
+def double_size_other_terminals():
+    os.makedirs(D + "/dbl/.config/zeroeditor", exist_ok=True)
+    open(D + "/dbl/.config/zeroeditor/config", "w").write("session = 0\n")
+    p = mk("dbl/a.c", "int main(void)\n{\n}\n")
+    env = {"HOME": D + "/dbl", "XDG_CONFIG_HOME": D + "/dbl/.config", "XDG_STATE_HOME": D + "/dbl/s", "ZEROTERM": ""}
+    t = z.ZE([p], env=env, cwd=D)
+    t.send(z.alt('2'), 0.3)
+    L = t.lines()
+    # pyte has no ESC # 3/4, so each text row shows up twice (top and bottom half)
+    check("Alt+2: text rows sent as double-size pairs", L[2] == L[3] and "int main" in L[2] and L[4] == L[5], L)
+    check("menu and status rows stay full width", L[0].startswith("F10 File Edit Find Tabs View Run") and "C" in L[-1], L)
+    check("double-size saved", "bigtext = 1" in open(D + "/dbl/.config/zeroeditor/config").read())
+    t.send(z.alt('1'), 0.3)
+    L = t.lines()
+    check("Alt+1: back to normal rows", "1 int main" in L[2] and "2 {" in L[3], L)
+    t.send(z.ctrl('q'), 0.3); t.close()
+
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

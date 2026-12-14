@@ -52,6 +52,10 @@ static int full;
 
 void scr_invalidate(void) { full = 1; }
 
+/* dbl: logical body row r is two real rows (top and bottom half of double-size text) */
+static int body_row(int r) { return dbl && r >= Z.top && r < R - Z.bot; }
+static int phys(int r) { return !dbl || r < Z.top ? r : r >= R - Z.bot ? PR - (R - r) : Z.top + 2 * (r - Z.top); }
+
 void scr_begin(void)
 {
     out.n = 0;
@@ -66,6 +70,7 @@ void scr_begin(void)
     if (full) {
         for (int i = 0; i < prevn; i++) { free(prev[i]); prev[i] = NULL; }
         ab_str(&out, "\033[0m\033[2J");
+        for (int y = 0; y < PR; y++) ab_fmt(&out, "\033[%d;1H\033#5", y + 1);     /* line sizes back to normal */
         full = 0;
     }
 }
@@ -78,9 +83,12 @@ void scr_row(int r, Abuf *a)
     free(prev[r]);
     prev[r] = xstrdup(s);
     /* clear first: erasing after a full-width row would wipe its last cell */
-    ab_fmt(&out, "\033[%d;1H\033[0m\033[K", r + 1);
-    ab_add(&out, s, strlen(s));
-    ab_str(&out, "\033[0m");
+    for (int h = 0; h <= body_row(r); h++) {
+        ab_fmt(&out, "\033[%d;1H\033[0m\033[K", phys(r) + h + 1);
+        if (body_row(r)) ab_str(&out, h ? "\033#4" : "\033#3");
+        ab_add(&out, s, strlen(s));
+        ab_str(&out, "\033[0m");
+    }
 }
 
 /* draw over a row that scr_row already drew; the row is redrawn in full next time */
@@ -89,14 +97,16 @@ void scr_put(int r, int c, Abuf *a)
     if (r < 0 || r >= prevn) return;
     free(prev[r]);
     prev[r] = NULL;
-    ab_fmt(&out, "\033[%d;%dH", r + 1, c + 1);
-    ab_add(&out, a->s ? a->s : "", a->n);
-    ab_str(&out, "\033[0m");
+    for (int h = 0; h <= body_row(r); h++) {
+        ab_fmt(&out, "\033[%d;%dH", phys(r) + h + 1, c + 1);
+        ab_add(&out, a->s ? a->s : "", a->n);
+        ab_str(&out, "\033[0m");
+    }
 }
 
 void scr_end(int cy, int cx)
 {
-    if (cy >= 0) ab_fmt(&out, "\033[%d;%dH\033[?25h", cy + 1, cx + 1);
+    if (cy >= 0) ab_fmt(&out, "\033[%d;%dH\033[?25h", phys(cy) + 1, cx + 1);
     for (int o = 0; o < out.n;) {
         ssize_t w = write(1, out.s + o, out.n - o);
         if (w < 0) { if (errno == EINTR) continue; break; }
