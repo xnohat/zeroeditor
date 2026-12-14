@@ -1764,7 +1764,7 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_PALETTE, "Command palette...", "Ctrl+P" },
     { C_PANEL, "Files panel (show/focus/hide)", "Ctrl+B" },
     { C_MDVIEW, "Markdown preview", "F4" },
-    { C_TOPBAR, "Toggle menu/tabs row", "" },
+    { C_TOPBAR, "Show/hide menu + tabs rows", "" },
     { C_SAVE, "Save", "Ctrl+S" },
     { C_SAVEAS, "Save as...", "Alt+A" },
     { C_OPEN, "Open file...", "Ctrl+O" },
@@ -2133,7 +2133,7 @@ static void run_cmd(int id)
     case C_PALETTE: c_palette(); break;
     case C_PANEL: panel_toggle(); break;
     case C_MDVIEW: md_view(b); break;
-    case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); scr_invalidate(); break;
+    case C_TOPBAR: cfg.menubar = !cfg.menubar; cfg_save(); scr_invalidate(); set_msg(0, "Menu/tabs rows %s (saved)", cfg.menubar ? "on" : "off"); break;
     }
 }
 
@@ -2344,7 +2344,7 @@ int main(int argc, char **argv)
     /* no useful current folder (launcher starts us in /usr/share/APPLaunch): work from home */
     if (chdir(start_dir())) {}
     if (busy) set_msg(0, "Another zedit has the session: this one won't autosave");
-    if (!msg[0]) set_msg(0, "F10 menu  F1 help  Ctrl+Q quit");
+    if (!msg[0]) set_msg(0, cfg.menubar ? "F10 menu  F1 help  Ctrl+Q quit" : "Menu/tabs rows hidden: F10 > View > Toggle to show");
     /* autosave the session after 1 s without keys, and at least every 5 s while typing */
     struct timespec t0 = { 0 }, t1;
     int pending = sess_on;
