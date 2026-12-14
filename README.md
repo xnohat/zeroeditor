@@ -6,7 +6,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 - Syntax highlighting for C/C++, Python, JavaScript/TypeScript, Shell, Go, Rust, Java/Kotlin, Lua, CSS, JSON, Makefile, Markdown, Diff, config files (INI/TOML/YAML/systemd/.desktop) and HTML/XML.
 - Soft wrap (on by default for Markdown and plain text), line numbers, matching-bracket highlight.
 - Undo/redo (one word at a time), find with live highlighting (plain, case or regex), replace with `\1` groups, go to line.
-- Tabs row at the top (the current file highlighted, `*` = unsaved) and a classic menu bar (F10): File, Edit, Find, View, Text, Run, Help.
+- Menu bar always on the top row (File, Edit, Find, View, Run, Help; F10 or Alt+E opens it), with the open files as tabs next to it (current one highlighted, `*` = unsaved).
 - Files panel on the left (Ctrl+B): browse folders, open files, create new files, while you edit.
 - Markdown preview (F4): headings, bold/italic/strike, inline code, links, nested and task lists, quotes and GitHub alerts, fenced code with syntax colours, GFM tables (aligned, cells wrap to fit), rules, HTML entities.
 - A file browser and a command palette that doubles as help.
@@ -22,7 +22,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.3.0_arm64.deb
+sudo apt install ./zeroeditor_0.3.1_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -127,7 +127,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
 - Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
 - Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
-- Mở nhiều file cùng lúc: thanh tab gọn ở trên cùng, F10 mở menu bar (File, Edit, Find, View...).
+- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (File, Edit, Find, View, Run, Help — bấm F10 để mở) kèm tab các file.
 - Ctrl+B: panel file bên trái, bật/tắt tuỳ ý, tạo file mới ngay trong thư mục (Ctrl+N trong panel).
 - F4: xem Markdown đã render (heading, in đậm/nghiêng, list, task, quote, code có màu, bảng).
 - Tự lưu toàn bộ phiên: tab, file chưa lưu, undo, con trỏ; tắt máy mở lại vẫn còn nguyên.
@@ -136,7 +136,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.3.0_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.3.1_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 

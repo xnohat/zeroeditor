@@ -137,7 +137,7 @@ static int load_undo(Buf *b, unsigned g)
 }
 
 /* ---- write ---- */
-static int keep(Buf *b) { return b->path || buf_dirty(b) || b->n > 1 || b->ln[0].len; }
+static int keep(Buf *b) { return b->path || b->n > 1 || b->ln[0].len; }      /* empty untitled tabs are dropped */
 static int need_txt(Buf *b) { return buf_dirty(b) || !b->path; }
 
 static void ab_line(Abuf *a, const char *key, const char *v)
@@ -305,6 +305,7 @@ int session_load(int *unsaved)
         int done = n < 0 || !strcmp(l, "end");
         if (in && (done || !strcmp(l, "buf"))) {
             Buf *b = restore_one(&r);
+            if (b && !b->path && b->n == 1 && !b->ln[0].len) { buf_free(b); b = NULL; }   /* empty untitled */
             if (b) { add_buf(b); count++; *unsaved += buf_dirty(b); }
             free(r.path); free(r.lang); free(r.run);
             in = 0;

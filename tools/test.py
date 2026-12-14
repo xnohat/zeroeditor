@@ -587,6 +587,7 @@ def tabs_and_menu():
     a = mk("ta.txt", "aaa\n"); b = mk("tb.txt", "bbb\n")
     t = z.ZE([a, b], env=UENV, cwd=D)
     top = t.lines()[0]
+    check("menu titles always visible", top.startswith(" File Edit Find View Run Help"), top)
     check("tabs row lists both files", "ta.txt" in top and "tb.txt" in top, top)
     t.type("x")
     check("dirty tab marked", "tb.txt*" in t.lines()[0], t.lines()[0])

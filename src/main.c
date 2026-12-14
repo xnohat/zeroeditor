@@ -1755,7 +1755,7 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_PALETTE, "Command palette...", "Ctrl+P" },
     { C_PANEL, "Files panel (show/focus/hide)", "Ctrl+B" },
     { C_MDVIEW, "Markdown preview", "F4" },
-    { C_TOPBAR, "Toggle tabs/menu row", "" },
+    { C_TOPBAR, "Toggle menu/tabs row", "" },
     { C_SAVE, "Save", "Ctrl+S" },
     { C_SAVEAS, "Save as...", "Alt+A" },
     { C_OPEN, "Open file...", "Ctrl+O" },
@@ -1832,10 +1832,10 @@ static void c_keyhelp(void)
 static const struct { const char *title; int ids[24]; } menus[] = {
     { "File", { C_NEW, C_OPEN, C_PANEL, C_SAVE, C_SAVEAS, C_SAVEALL, C_RELOAD, C_CLOSE, C_QUIT } },
     { "Edit", { C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_SELLINE, C_MARK, C_CUTLINE, C_DUP, C_LUP,
-                C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_DATE } },
+                C_LDOWN, C_COMMENT, C_INDENT, C_DEDENT, C_DWL, C_DWR, C_TRIM, C_SORT, C_UPPER, C_LOWER, C_DATE } },
     { "Find", { C_FIND, C_FNEXT, C_FPREV, C_REPL, C_GOTO, C_BRACKET } },
-    { "View", { C_BUFS, C_NEXTB, C_PREVB, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX } },
-    { "Text", { C_TABW, C_INDMODE, C_AUTOIND, C_CRLF, C_TRIM, C_SORT, C_UPPER, C_LOWER } },
+    { "View", { C_BUFS, C_NEXTB, C_PREVB, C_PANEL, C_MDVIEW, C_TOPBAR, C_NUMS, C_WRAP, C_SYNTAX, C_TABW, C_INDMODE,
+                C_AUTOIND, C_CRLF } },
     { "Run", { C_RUN, C_SETRUN, C_SHELL } },
     { "Help", { C_KEYS, C_PALETTE, C_INFO } },
 };
@@ -1845,7 +1845,7 @@ static int m_on, m_menu, m_sel, m_top;
 int menu_active(void) { return m_on; }
 
 static int menu_n(int m) { int n = 0; while (n < 24 && menus[m].ids[n]) n++; return n; }
-static int menu_x(int m) { int x = 0; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 2; return x; }
+static int menu_x(int m) { int x = 0; for (int i = 0; i < m; i++) x += strlen(menus[i].title) + 1; return x; }
 
 static int tab_w(int i)
 {
@@ -1854,45 +1854,46 @@ static int tab_w(int i)
     return w + 2 + buf_dirty(B[i]);
 }
 
+/* row 0: the menu titles (always visible, like other TUI editors), then the tabs */
 void menubar_row(Abuf *a)
 {
-    int w = 0;
-    if (m_on) {
-        ab_str(a, "\033[0;38;5;252;48;5;237m");
+    int w = 0, menus_on = m_on || C >= 45;
+    if (menus_on) {
         for (int i = 0; i < NMENUS && w < C; i++) {
-            ab_str(a, i == m_menu ? "\033[1;38;5;255;48;5;25m " : "\033[22;38;5;252;48;5;237m ");
-            w += 1 + ab_trunc(a, menus[i].title, C - w - 1);
-            if (w < C) { ab_add(a, " ", 1); w++; }
+            int hl = m_on && i == m_menu;
+            ab_str(a, hl ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
+            w++;
+            if (w < C) { ab_str(a, hl ? "" : "\033[1;38;5;214m"); ab_add(a, menus[i].title, 1); w++; }
+            ab_str(a, hl ? "" : "\033[22;38;5;252m");
+            w += ab_trunc(a, menus[i].title + 1, C - w);
         }
-        ab_str(a, "\033[0;48;5;237m");
-        while (w < C) { ab_add(a, " ", 1); w++; }
-        return;
+        if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
+    } else {
+        ab_str(a, "\033[0;1;38;5;214;48;5;238m\xe2\x89\xa1");
+        w = 1;
     }
-    /* tabs: "= name  name*  name" with the current one highlighted, scrolled to keep it visible */
-    ab_str(a, "\033[0;1;38;5;214;48;5;236m\xe2\x89\xa1");
-    w = 1;
-    int avail = C - 1, first = 0;
+    if (m_on && C < 45) { ab_str(a, "\033[0;48;5;238m"); while (w < C) { ab_add(a, " ", 1); w++; } return; }
+    /* tabs, scrolled to keep the current one visible */
+    int x0 = w, avail = C - x0, first = 0;
     for (;;) {
         int t = 0;
         for (int i = first; i <= cb; i++) t += tab_w(i);
         if (t <= avail - (first ? 1 : 0) || first == cb) break;
         first++;
     }
-    if (first) { ab_str(a, "\033[0;38;5;244;48;5;236m<"); w++; }
+    if (first && w < C) { ab_str(a, "\033[0;38;5;244;48;5;236m<"); w++; }
     for (int i = first; i < nb && w < C; i++) {
         int cur = i == cb, tw = tab_w(i);
         int more = i + 1 < nb;
         if (w + tw > C - (more ? 1 : 0) && i != cb) { ab_str(a, "\033[0;38;5;244;48;5;236m>"); w++; break; }
-        ab_str(a, cur ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;248;48;5;236m ");
+        ab_str(a, cur ? "\033[0;1;38;5;255;48;5;24m " : "\033[0;38;5;248;48;5;236m ");
         w++;
         char nm[64];
         snprintf(nm, sizeof nm, "%s", bname(B[i]));
-        int nw = strwidth(nm);
-        if (nw > 14) {
-            w += ab_trunc(a, nm, 13);
-            ab_str(a, "~");
-            w++;
-        } else w += ab_trunc(a, nm, C - w);
+        int lim = C - w - buf_dirty(B[i]) - 1;
+        if (lim > 13) lim = 13;
+        if (strwidth(nm) > lim + 1 && lim > 0) { w += ab_trunc(a, nm, lim); ab_str(a, "~"); w++; }
+        else w += ab_trunc(a, nm, C - w);
         if (buf_dirty(B[i]) && w < C) { ab_str(a, cur ? "\033[38;5;214m*" : "\033[38;5;172m*"); w++; }
         if (w < C) { ab_add(a, " ", 1); w++; }
     }
@@ -2255,7 +2256,7 @@ int main(int argc, char **argv)
     /* no useful current folder (launcher starts us in /usr/share/APPLaunch): work from home */
     if (chdir(start_dir())) {}
     if (busy) set_msg(0, "Another zedit has the session: this one won't autosave");
-    if (!msg[0]) set_msg(0, "Ctrl+P commands  F1 keys  Ctrl+S save  Ctrl+Q quit");
+    if (!msg[0]) set_msg(0, "F10 menu  F1 help  Ctrl+Q quit");
     /* autosave the session after 1 s without keys, and at least every 5 s while typing */
     struct timespec t0 = { 0 }, t1;
     int pending = sess_on;
