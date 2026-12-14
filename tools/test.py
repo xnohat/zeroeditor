@@ -607,10 +607,10 @@ def tabs_and_menu():
     check("Tabs menu lists the open tabs", any("1  ta.txt" in l for l in t.lines()) and any("> 2  tb.txt" in l for l in t.lines()), t.text())
     t.send(z.END); t.send(z.UP); t.send("\r")
     check("Enter on a listed tab switches to it", "aaa" in t.text() and "ta.txt" in t.status(), t.status())
-    t.send(z.ESC + "[1;3C")
-    check("Alt+Right next tab", "tb.txt" in t.status(), t.status())
-    t.send(z.ESC + "[1;4D")
-    check("Alt+Shift+Left moves the tab", t.lines()[1].index("tb.txt") < t.lines()[1].index("ta.txt"), t.lines()[1])
+    t.send(z.alt('l'))
+    check("Alt+L next tab", "tb.txt" in t.status(), t.status())
+    t.send(z.alt('J'))
+    check("Alt+Shift+J moves the tab", t.lines()[1].index("tb.txt") < t.lines()[1].index("ta.txt"), t.lines()[1])
     t.send(z.ctrl('z')); t.send(z.ctrl('q'), 0.3); t.close()
 
 
@@ -620,16 +620,16 @@ def many_tabs_scroll_and_sleep():
     t = z.ZE(ps, env=UENV, cwd=D, cols=40)
     row = t.lines()[1]
     check("tabs row scrolled to the current (last) tab", "m11.txt" in row and row.lstrip().startswith("<"), row)
-    for _ in range(11): t.send(z.alt(','))
+    for _ in range(11): t.send(z.alt('j'))
     row = t.lines()[1]
     check("back at the first tab, hidden count on the right", "m00.txt" in row and row.rstrip().endswith(">"), row)
     t.type("X")
-    t.send(z.alt('.')); t.send(z.alt('.')); t.send(z.alt(',')); t.send(z.alt(','))
+    t.send(z.alt('l')); t.send(z.alt('l')); t.send(z.alt('j')); t.send(z.alt('j'))
     check("packed tab comes back intact", "Xline 0" in t.text() and "second 0" in t.text(), t.text())
-    t.send(z.alt('.'))
+    t.send(z.alt('l'))
     t.send(z.ctrl('s'))                     # save a tab that slept: CRLF kept
     check("saved after sleep keeps CRLF", open(ps[1], newline="").read() == "line 1\r\nsecond 1\r\n", repr(open(ps[1], newline="").read()))
-    t.send(z.alt(','))
+    t.send(z.alt('j'))
     t.send(z.ctrl('z'))
     check("undo works after the tab slept", "Xline 0" not in t.text() and "line 0" in t.text(), t.text())
     t.send(z.ctrl('q'), 0.3); t.close()

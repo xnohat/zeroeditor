@@ -24,7 +24,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.4.1_arm64.deb
+sudo apt install ./zeroeditor_0.4.2_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -39,7 +39,7 @@ This installs the command **`zedit`** (`/usr/bin/zedit`) and a **ZeroEditor** la
 
 ```bash
 zedit                  # file browser in the current folder
-zedit notes.md app.py  # open several files (Alt+, / Alt+. to switch)
+zedit notes.md app.py  # open several files (Alt+J / Alt+L to switch)
 zedit main.c:120       # open at line 120 (also file:line:col and +LINE file)
 zedit ~/project        # browse a folder
 dmesg | zedit -        # edit text from a pipe
@@ -65,8 +65,9 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Ctrl+S / Alt+A | Save / Save as |
 | Ctrl+O / Ctrl+N | Open (file browser) / New file |
 | Ctrl+W / Ctrl+Q | Close tab (asks before discarding changes) / Quit (keeps everything for next time) |
-| Ctrl+E, Alt+, / Alt+. | List of open tabs, previous / next tab (Alt+←/→ too). |
-| Alt+Shift+← / → | Move the tab left / right. The Tabs menu (F10, T) also lists every open tab and closes the others. |
+| Alt+J / Alt+L | Previous / next tab: two keys on the CardputerZero (`,` `.` and the arrows need Sym/Fn there). Alt+, / Alt+. and Alt+←/→ also work on a USB keyboard. |
+| Ctrl+E | List of open tabs |
+| Alt+Shift+J / L | Move the tab left / right. The Tabs menu (F10, T) also lists every open tab and closes the others. |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / Cut / Paste. With no selection they act on the whole line. |
 | **Ctrl+Space** or Alt+M | Start a selection, then move with the arrows. Esc ends it. |
@@ -87,7 +88,7 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Ctrl+] | Jump to the matching bracket |
 | F5 / Shift+F5 | Run the file / set the run command (`%f` file, `%d` folder, `%n` name) |
 | Alt+X | Run a shell command. With a selection, the selection is piped through it (`sort`, `jq .`, `column -t` ...). Without one, the output is inserted. |
-| Alt+L / Alt+W | Line numbers / soft wrap |
+| Alt+W | Soft wrap (line numbers: View menu) |
 | Esc | Clear the selection and the search highlight |
 
 Default run commands: `python3`, `bash`, `node`, `go run`, `lua`, `java`, gcc/g++ (or `make` when a Makefile is next to the file), `rustc`. HTML opens in zerobrowser.
@@ -130,7 +131,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - Viết bằng C, không dùng thư viện. Binary khoảng 135 KB, chạy tốn khoảng 1 MB RAM.
 - Tô màu cú pháp cho 16 loại file. Tự xuống dòng (soft wrap), số dòng, tô cặp ngoặc.
 - Undo/redo theo từng từ. Tìm kiếm tô sáng trực tiếp, thay thế có regex. Nhảy tới dòng.
-- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (`F10 File Edit Find Tabs View Run` — bấm F10 tức Fn+0 để mở), dòng dưới là danh sách tab, cuộn được khi nhiều tab (`<3` / `2>` = số tab bị khuất). Alt+, / Alt+. chuyển tab, Alt+Shift+←/→ dời tab, F10 rồi T ra đủ danh sách tab.
+- Mở nhiều file cùng lúc: dòng trên cùng là menu bar (`F10 File Edit Find Tabs View Run` — bấm F10 tức Fn+0 để mở), dòng dưới là danh sách tab, cuộn được khi nhiều tab (`<3` / `2>` = số tab bị khuất). **Alt+J / Alt+L** chuyển tab (2 phím), Alt+Shift+J/L dời tab, F10 rồi T ra đủ danh sách tab.
 - Tab không hiển thị được nén lại thành một khối, tốn RAM xấp xỉ kích thước file.
 - Ctrl+B: panel file bên trái, bật/tắt tuỳ ý, tạo file mới ngay trong thư mục (Ctrl+N trong panel).
 - F4: xem Markdown đã render (heading, in đậm/nghiêng, list, task, quote, code có màu, bảng).
@@ -140,7 +141,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.4.1_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.4.2_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 
