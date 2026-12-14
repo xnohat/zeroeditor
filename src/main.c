@@ -1690,13 +1690,13 @@ static const char *keyhelp[] = {
     "menus, Enter runs, Esc closes.",
     "Ctrl+B: files panel. In the panel: Enter",
     "open, Left/Bksp up, type to jump, Ctrl+N",
-    "new file here, Alt+H dotfiles, Esc/Tab",
+    "new file here, Alt+D dotfiles, Esc/Tab",
     "back to the text.",
     "F4: Markdown preview (Esc to edit).",
     "",
-    "Tabs (row 2): Alt+J / Alt+L previous/next",
+    "Tabs (row 2): Alt+H / Alt+J previous/next",
     "(2 keys: , . and arrows need Sym/Fn here).",
-    "Alt+Shift+J / L move the tab left / right;",
+    "Alt+Shift+H / J move the tab left / right;",
     "move the tab; Ctrl+E list; F10 then T",
     "lists every tab. <2 / 3> = tabs hidden.",
     "Tabs not on screen are packed to save RAM.",
@@ -1774,10 +1774,10 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_QUIT, "Quit", "Ctrl+Q" },
     { C_NEWTAB, "New tab", "Ctrl+N" },
     { C_BUFS, "Switch tab (list)...", "Ctrl+E" },
-    { C_NEXTB, "Next tab", "Alt+L" },
-    { C_PREVB, "Previous tab", "Alt+J" },
-    { C_TABL, "Move tab left", "Alt+Shift+J" },
-    { C_TABR, "Move tab right", "Alt+Shift+L" },
+    { C_NEXTB, "Next tab", "Alt+J" },
+    { C_PREVB, "Previous tab", "Alt+H" },
+    { C_TABL, "Move tab left", "Alt+Shift+H" },
+    { C_TABR, "Move tab right", "Alt+Shift+J" },
     { C_CLOSEOTH, "Close other tabs", "" },
     { C_SAVEALL, "Save all", "" },
     { C_RELOAD, "Reload from disk", "" },
@@ -1807,7 +1807,7 @@ static const struct { int id; const char *name, *keys; } cmds[] = {
     { C_RUN, "Run file", "F5" },
     { C_SETRUN, "Set run command...", "Shift+F5" },
     { C_SHELL, "Shell command / filter selection", "Alt+X" },
-    { C_NUMS, "Toggle line numbers", "" },
+    { C_NUMS, "Toggle line numbers", "Alt+L" },
     { C_WRAP, "Toggle soft wrap", "Alt+W" },
     { C_AUTOIND, "Toggle auto-indent", "" },
     { C_SYNTAX, "Syntax...", "" },
@@ -1916,7 +1916,7 @@ void menubar_row(Abuf *a)
         }
     }
     if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
-    const char *hint = m_on ? "Enter run  Esc close" : "Alt+J Alt+L tabs";
+    const char *hint = m_on ? "Enter run  Esc close" : "Alt+H Alt+J tabs";
     int hw = strlen(hint);
     ab_str(a, "\033[0;38;5;245;48;5;238m");
     if (C - w >= hw + 2) { while (w < C - hw - 1) { ab_add(a, " ", 1); w++; } ab_str(a, hint); w += hw; }
@@ -2202,10 +2202,11 @@ static void handle_key(int k)
     case CTRL('e'): run_cmd(C_BUFS); return;
     case KM_ALT | '.': case KM_ALT | '>': case KM_CTRL | K_PGDN: run_cmd(C_NEXTB); return;
     case KM_ALT | ',': case KM_ALT | '<': case KM_CTRL | K_PGUP: run_cmd(C_PREVB); return;
-    case KM_ALT | 'l': case KM_ALT | K_RIGHT: run_cmd(C_NEXTB); return;
-    case KM_ALT | 'j': run_cmd(C_PREVB); return;
-    case KM_ALT | 'L': case KM_ALT | KM_SHIFT | 'l': run_cmd(C_TABR); return;
-    case KM_ALT | 'J': case KM_ALT | KM_SHIFT | 'j': run_cmd(C_TABL); return;
+    case KM_ALT | 'j': case KM_ALT | K_RIGHT: run_cmd(C_NEXTB); return;
+    case KM_ALT | 'h': run_cmd(C_PREVB); return;
+    case KM_ALT | 'J': case KM_ALT | KM_SHIFT | 'j': run_cmd(C_TABR); return;
+    case KM_ALT | 'H': case KM_ALT | KM_SHIFT | 'h': run_cmd(C_TABL); return;
+    case KM_ALT | 'l': run_cmd(C_NUMS); return;
     case KM_ALT | K_LEFT: run_cmd(C_PREVB); return;
     case KM_ALT | KM_SHIFT | K_RIGHT: run_cmd(C_TABR); return;
     case KM_ALT | KM_SHIFT | K_LEFT: run_cmd(C_TABL); return;

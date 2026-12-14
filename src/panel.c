@@ -175,7 +175,7 @@ int panel_key(int k)
     case K_END: psel = pn - 1; return 1;
     case K_ESC: case K_TAB: focus = 0; return 1;
     case K_LEFT: case K_BS: go_up(); return 1;
-    case KM_ALT | 'h': hidden = !hidden; panel_refresh(); set_msg(0, "Dotfiles %s", hidden ? "shown" : "hidden"); return 1;
+    case KM_ALT | 'd': hidden = !hidden; panel_refresh(); set_msg(0, "Dotfiles %s", hidden ? "shown" : "hidden"); return 1;
     case CTRL('r'): panel_refresh(); return 1;
     case CTRL('n'): {
         char name[256] = "";

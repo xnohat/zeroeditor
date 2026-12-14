@@ -268,7 +268,7 @@ int pick(const char *title, Item *it, int n, int sel, char *filter, int flags, c
                 sel = 0;
             } else if (flags & PK_UP) { result = -2; break; }
         } else if (k == CTRL('u')) { flen = 0; filter[0] = 0; }
-        else if ((flags & PK_UP) && k == (KM_ALT | 'h')) { result = -4; break; }
+        else if ((flags & PK_UP) && (k == (KM_ALT | 'd') || k == (KM_ALT | 'h'))) { result = -4; break; }
         else if (!(flags & (PK_NOFILTER | PK_VIEW)) && k >= 32 && k < 0x110000 && flen < 120) {
             flen += u8_enc(k, filter + flen);
             filter[flen] = 0;
@@ -372,7 +372,7 @@ char *browse(const char *start)
             snprintf(title, sizeof title, "~%s/", dir + strlen(home));
         else snprintf(title, sizeof title, "%s%s", dir, strcmp(dir, "/") ? "/" : "");
         int r = pick(title, it, n, sel, filter, PK_UP | PK_NEW,
-                     "Enter open  Bksp up  Alt+H dotfiles  Esc");
+                     "Enter open  Bksp up  Alt+D dotfiles  Esc");
         char *res = NULL;
         int done = 0;
         if (r == -1) done = 1;
