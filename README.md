@@ -22,7 +22,7 @@ A small text editor for the **M5Stack CardputerZero** (320×170 screen, 46-key k
 ## Install
 
 ```bash
-sudo apt install ./zeroeditor_0.3.1_arm64.deb
+sudo apt install ./zeroeditor_0.3.2_arm64.deb
 ```
 
 Or from source (needs only `gcc` and `make`):
@@ -56,7 +56,7 @@ zeroterm keeps Alt+Q S U F O V T N P Z K 1 2 for itself, so the editor uses Ctrl
 | Key | Action |
 |---|---|
 | **Ctrl+P** | Command palette: every command with its key. Type to filter. |
-| **F10** (Fn+0) / Alt+E | Menu bar. ←/→ menus, ↑/↓ items, Enter runs, a letter jumps to a menu, Esc closes. |
+| **F10** (Fn+0) / Alt+E | Open the menu bar (no mouse on the CardputerZero). ←/→ menus, ↑/↓ items, Enter runs, Esc closes. While it is open the orange letter jumps to a menu: F File, E Edit, I Find, V View, R Run, H Help. |
 | **F1** | Help: every command with its key, then the CardputerZero key tips |
 | **Ctrl+B** | Files panel: show it, focus it, hide it. In the panel: Enter/→ open, ←/Bksp up, type to jump, Ctrl+N new file in that folder, Alt+H dotfiles, Esc/Tab back to the text. |
 | **F4** | Markdown preview. ↑/↓, PgUp/PgDn (Space/b), Home/End to scroll; Ctrl+B panel; Esc/F4 back to editing at the same place. |
@@ -136,7 +136,7 @@ Source: `src/main.c` (keys, commands), `src/buf.c` (lines, undo, files), `src/dr
 - F5 chạy file đang mở. Alt+X lọc vùng chọn qua lệnh shell.
 - Lưu an toàn, hỏi dùng `sudo` khi file chỉ đọc, nhớ vị trí con trỏ của từng file.
 
-**Cài:** `sudo apt install ./zeroeditor_0.3.1_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
+**Cài:** `sudo apt install ./zeroeditor_0.3.2_arm64.deb`. Icon **ZeroEditor** hiện trên launcher sau khi chạy `systemctl --user restart APPLaunch`. Trong terminal gõ `zedit file.txt`. Gõ `zedit` không kèm file thì trình duyệt file mở ở thư mục hiện tại. Mở từ icon launcher (hoặc khi không xác định được thư mục) thì mở ở `~`.
 
 **Phím chính:** Fn+F/X/Z/C là 4 phím mũi tên.
 

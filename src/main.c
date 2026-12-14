@@ -1818,7 +1818,20 @@ static int cmd_at(int id)
 static void c_keyhelp(void)
 {
     int nk = sizeof keyhelp / sizeof keyhelp[0], n = 0;
-    Item *it = xrealloc(NULL, (nk + NCMDS + 4) * sizeof(Item));
+    Item *it = xrealloc(NULL, (nk + NCMDS + 20) * sizeof(Item));
+    static const char *menuhelp[] = {
+        "MENU BAR (top row)",
+        "Open it: Fn+0 (F10) or Alt+E.",
+        "Then: Fn+Z / Fn+C  previous / next menu",
+        "      Fn+F / Fn+X  up / down",
+        "      Enter run, Esc close.",
+        "      Orange letter = jump to that menu",
+        "      (F File, E Edit, I Find, V View,",
+        "       R Run, H Help).",
+        "No mouse or touch on CardputerZero.",
+        "",
+    };
+    for (unsigned i = 0; i < sizeof menuhelp / sizeof menuhelp[0]; i++) it[n++] = (Item){ (char *)menuhelp[i], NULL, 0 };
     it[n++] = (Item){ "All commands (also in F10 menu, Ctrl+P):", NULL, 0 };
     for (int i = 0; i < NCMDS; i++) it[n++] = (Item){ (char *)cmds[i].name, cmds[i].keys, 0 };
     it[n++] = (Item){ "", NULL, 0 };
@@ -1840,6 +1853,7 @@ static const struct { const char *title; int ids[24]; } menus[] = {
     { "Help", { C_KEYS, C_PALETTE, C_INFO } },
 };
 #define NMENUS (int)(sizeof menus / sizeof menus[0])
+static const char menu_hot[] = { 0, 0, 1, 0, 0, 0 };      /* letter index of each menu's key: Find = i */
 static int m_on, m_menu, m_sel, m_top;
 
 int menu_active(void) { return m_on; }
@@ -1863,9 +1877,14 @@ void menubar_row(Abuf *a)
             int hl = m_on && i == m_menu;
             ab_str(a, hl ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;38;5;252;48;5;238m ");
             w++;
-            if (w < C) { ab_str(a, hl ? "" : "\033[1;38;5;214m"); ab_add(a, menus[i].title, 1); w++; }
-            ab_str(a, hl ? "" : "\033[22;38;5;252m");
-            w += ab_trunc(a, menus[i].title + 1, C - w);
+            /* the orange letter is a key only while the menu is open, so only show it then */
+            const char *t = menus[i].title;
+            int h = menu_hot[i], len = strlen(t);
+            for (int j = 0; j < len && w < C; j++, w++) {
+                if (j == h && m_on && !hl) ab_str(a, "\033[1;4;38;5;214m");
+                ab_add(a, t + j, 1);
+                if (j == h && m_on && !hl) ab_str(a, "\033[22;24;38;5;252m");
+            }
         }
         if (w < C) { ab_str(a, m_on && m_menu == NMENUS - 1 ? "\033[0;1;38;5;255;48;5;25m " : "\033[0;48;5;238m "); w++; }
     } else {
@@ -1964,7 +1983,7 @@ static void menu_run(int which)
         else if (k == K_ENTER) { id = menus[m_menu].ids[m_sel]; break; }
         else if (k < 128 && isalpha(k)) {
             for (int i = 0; i < NMENUS; i++)
-                if (tolower(menus[i].title[0]) == tolower(k)) { m_menu = i; m_sel = m_top = 0; break; }
+                if (tolower(menus[i].title[(int)menu_hot[i]]) == tolower(k)) { m_menu = i; m_sel = m_top = 0; break; }
         }
     }
     m_on = 0;
